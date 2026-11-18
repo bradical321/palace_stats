@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import os
 
+import pandas as pd
 import streamlit as st
 
 import config
@@ -70,7 +71,8 @@ def needs_review_count() -> int:
     matches, _ = _load_tagged_matches_cached(storage, st.session_state.get("data_cache_key", 0))
     if matches.empty:
         return 0
-    return int((matches["Match_Type"] == config.MATCH_TAG_NEEDS_REVIEW).sum())
+    excluded = transform._as_bool(matches.get("Exclude", pd.Series("FALSE", index=matches.index)))
+    return int(((matches["Match_Type"] == config.MATCH_TAG_NEEDS_REVIEW) & ~excluded).sum())
 
 
 def result_chip_html(result: str) -> str:

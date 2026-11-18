@@ -46,15 +46,19 @@ editable["Goals_For"] = pd.to_numeric(editable["Goals_For"], errors="coerce")
 editable["Goals_Against"] = pd.to_numeric(editable["Goals_Against"], errors="coerce")
 editable = editable.sort_values("date", ascending=False)
 
-n_review = int((editable["Match_Type"] == config.MATCH_TAG_NEEDS_REVIEW).sum())
+# An Excluded game is dropped from every stat whatever its tag, so it
+# doesn't need one.
+needs_review = (editable["Match_Type"] == config.MATCH_TAG_NEEDS_REVIEW) & ~editable["Exclude"]
+n_review = int(needs_review.sum())
 st.markdown(
     f"**{n_review}** match(es) need review out of {len(editable)} total. "
     "Regular EAFC clubs games are auto-tagged **League**. Everything else needs a "
-    "tag: **Comp** (UFL 10v10), **Friendly**, **Cup**, or **Exclude**."
+    "tag (**Comp** for UFL 10v10, **Friendly**, or **Cup**), or tick **Exclude** to drop it "
+    "from all stats, with no tag needed."
 )
 
 show_only_review = st.checkbox("Show only matches needing review", value=n_review > 0)
-view = editable[editable["Match_Type"] == config.MATCH_TAG_NEEDS_REVIEW] if show_only_review else editable
+view = editable[needs_review] if show_only_review else editable
 
 st.subheader("Match tags")
 edited = st.data_editor(

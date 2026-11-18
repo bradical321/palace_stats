@@ -15,7 +15,11 @@ the collector and every page just call get_storage().read_csv(TABLE_X).
 """
 import io
 import os
+import threading
 import pandas as pd
+
+# Retries (with backoff) on dropped connections / 5xx from Drive.
+NUM_RETRIES = 3
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 
@@ -79,7 +83,6 @@ class DriveStorage:
 
     def __init__(self, folder_id: str | None = None, service_account_info=None):
         from google.oauth2 import service_account
-        from googleapiclient.discovery import build
 
         self.folder_id = folder_id or _setting("FC_DRIVE_FOLDER_ID")
 
@@ -106,14 +109,27 @@ class DriveStorage:
                 service_account_info, scopes=["https://www.googleapis.com/auth/drive"]
             )
 
-        self.svc = build("drive", "v3", credentials=creds, cache_discovery=False)
+        self._creds = creds
+        self._local = threading.local()
         self._file_id_cache: dict[str, str] = {}
+
+    @property
+    def svc(self):
+        # One Drive client per thread: the HTTP connection underneath
+        # (httplib2) isn't thread-safe, and Streamlit serves each viewer's
+        # session on its own thread while this object is shared by all of
+        # them — sharing one connection is what caused the intermittent SSL
+        # read errors on page load.
+        if not hasattr(self._local, "svc"):
+            from googleapiclient.discovery import build
+            self._local.svc = build("drive", "v3", credentials=self._creds, cache_discovery=False)
+        return self._local.svc
 
     def _find_file_id(self, name: str) -> str | None:
         if name in self._file_id_cache:
             return self._file_id_cache[name]
         q = f"name = '{name}' and '{self.folder_id}' in parents and trashed = false"
-        resp = self.svc.files().list(q=q, fields="files(id, name)").execute()
+        resp = self.svc.files().list(q=q, fields="files(id, name)").execute(num_retries=NUM_RETRIES)
         files = resp.get("files", [])
         if not files:
             return None
@@ -134,7 +150,7 @@ class DriveStorage:
         downloader = MediaIoBaseDownload(buf, request)
         done = False
         while not done:
-            _, done = downloader.next_chunk()
+            _, done = downloader.next_chunk(num_retries=NUM_RETRIES)
         buf.seek(0)
         return pd.read_csv(buf, **kwargs)
 
@@ -149,10 +165,10 @@ class DriveStorage:
         file_id = self._find_file_id(name)
         if file_id is None:
             metadata = {"name": name, "parents": [self.folder_id]}
-            created = self.svc.files().create(body=metadata, media_body=media, fields="id").execute()
+            created = self.svc.files().create(body=metadata, media_body=media, fields="id").execute(num_retries=NUM_RETRIES)
             self._file_id_cache[name] = created["id"]
         else:
-            self.svc.files().update(fileId=file_id, media_body=media).execute()
+            self.svc.files().update(fileId=file_id, media_body=media).execute(num_retries=NUM_RETRIES)
 
 
 _storage_singleton = None
