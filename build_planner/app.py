@@ -3,12 +3,25 @@ the optimizer plan a level-70 one for a role. Game rules: builder.py / builder_d
 
 Run: streamlit run app.py   (from build_planner/)
 """
+import importlib
+import os
 import random
+import sys
 
 import pandas as pd
 import streamlit as st
 
-import builder as B
+# After a deploy, Streamlit reruns this file but keeps the old versions of the
+# modules below in memory, so new code here can call functions they don't have
+# yet. Reload any whose file changed since it was loaded (dependencies first).
+for _name in ("storage", "builder", "profiles", "board"):
+    _mod = sys.modules.get(_name)
+    if _mod is not None and getattr(_mod, "__file__", None):
+        if getattr(_mod, "_LOADED_MTIME", None) != os.path.getmtime(_mod.__file__):
+            importlib.reload(_mod)
+            st.cache_resource.clear()
+
+import builder as B  # noqa: E402
 import profiles as P
 from board import attribute_board, board_data
 from storage import _setting, get_storage

@@ -18,6 +18,8 @@ import os
 import threading
 import pandas as pd
 
+_LOADED_MTIME = os.path.getmtime(__file__)  # app.py reloads this module when the file changes
+
 # Retries (with backoff) on dropped connections / 5xx from Drive.
 NUM_RETRIES = 3
 

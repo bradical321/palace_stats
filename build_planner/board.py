@@ -11,6 +11,9 @@ import streamlit as st
 
 import builder as B
 
+import os  # noqa: E402
+_LOADED_MTIME = os.path.getmtime(__file__)  # app.py reloads this module when the file changes
+
 # In-game column layout.
 COLUMNS = [["Ball Control", "Pace"], ["Scoring", "Physical"], ["Passing"], ["Defending"]]
 SCALE_MIN = 30

@@ -19,6 +19,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+_LOADED_MTIME = os.path.getmtime(__file__)  # app.py reloads this module when the file changes
+
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "builder_data")
 
 TIERS = ["cheapest", "cheap", "expensive", "most_expensive"]

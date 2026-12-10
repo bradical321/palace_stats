@@ -16,6 +16,9 @@ import pandas as pd
 
 import builder as B
 
+import os  # noqa: E402
+_LOADED_MTIME = os.path.getmtime(__file__)  # app.py reloads this module when the file changes
+
 TABLE_PROFILES = "planner_profiles.csv"
 TABLE_FACILITIES = "planner_club_facilities.csv"
 
