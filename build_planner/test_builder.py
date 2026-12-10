@@ -32,6 +32,33 @@ class DataChecks(unittest.TestCase):
         # in-game: next Crossing point (75 -> 76) costs 4
         self.assertEqual(B.point_cost(76, m["Crossing"].tier), 4)
 
+    def test_star_costs_match_published_totals(self):
+        # (archetype, stat, from, to, published AP) from pro11 / Pro Clubs HQ
+        cases = [("Marauder", "Skill Moves", 2, 5, 65), ("Marauder", "Weak Foot", 3, 5, 65),
+                 ("Boss", "Skill Moves", 2, 3, 10), ("Boss", "Weak Foot", 2, 4, 55),
+                 ("Progressor", "Skill Moves", 2, 4, 30), ("Progressor", "Weak Foot", 3, 4, 25),
+                 ("Disruptor", "Skill Moves", 2, 4, 30), ("Disruptor", "Weak Foot", 3, 5, 85),
+                 ("Recycler", "Skill Moves", 2, 4, 23), ("Recycler", "Weak Foot", 3, 5, 65),
+                 ("Maestro", "Skill Moves", 2, 5, 65), ("Maestro", "Weak Foot", 3, 5, 65),
+                 ("Creator", "Skill Moves", 2, 5, 65), ("Creator", "Weak Foot", 3, 5, 65),
+                 ("Spark", "Skill Moves", 3, 5, 40), ("Spark", "Weak Foot", 3, 5, 65),
+                 ("Magician", "Skill Moves", 3, 5, 55), ("Magician", "Weak Foot", 3, 5, 65),
+                 ("Finisher", "Skill Moves", 3, 5, 40), ("Finisher", "Weak Foot", 3, 5, 85),
+                 ("Target", "Skill Moves", 2, 5, 65), ("Target", "Weak Foot", 2, 5, 105)]
+        for arch, stat, lo, hi, pub in cases:
+            st0, mx, tier = R.archetypes[arch].stars[stat]
+            self.assertEqual((st0, mx), (lo, hi), (arch, stat))
+            self.assertEqual(B.star_cost(stat, tier, lo, hi), pub, (arch, stat))
+
+    def test_stars_cost_ap_in_build_and_optimizer(self):
+        b = B.Build("Marauder", 70, 178, 75, {}, [], {"Skill Moves": 5, "Weak Foot": 5})
+        r = B.evaluate(R, NO_BONUS, b)
+        self.assertEqual(r.ap_spent, 130)
+        req = B.OptimizeRequest("Marauder", 178, 75, weights=None, stars={"Weak Foot": 5})
+        out = B.optimize(R, NO_BONUS, req)
+        self.assertEqual(out.result.stars["Weak Foot"], 5)
+        self.assertLessEqual(out.result.ap_spent, out.result.ap_budget)
+
     def test_level_ap(self):
         self.assertEqual(B.ap_for_level(R, 66), (1744, True))  # in-game screenshot
         self.assertEqual(B.ap_for_level(R, 70), (1869, True))

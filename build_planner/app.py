@@ -40,6 +40,7 @@ STORAGE = get_storage()
 ss = st.session_state
 ss.setdefault("bought", {})      # archetype -> {attr: points}
 ss.setdefault("equipped", {})    # archetype -> [playstyles]
+ss.setdefault("stars", {})       # archetype -> {"Skill Moves": n, "Weak Foot": n}
 ss.setdefault("ver", 0)          # bump to redraw widgets after loading a plan
 ss.setdefault("note", None)
 ss.setdefault("level", B.MAX_LEVEL)
@@ -79,6 +80,9 @@ def _apply_build(bd: dict):
     ss["arch"], ss["level"], ss["last_arch"] = a, int(bd["level"]), a
     ss[f"h_{a}"], ss[f"w_{a}"] = int(bd["height"]), int(bd["weight"])
     ss["bought"][a] = {k: int(v) for k, v in bd["bought"].items()}
+    ss["stars"][a] = {k: int(v) for k, v in (bd.get("stars") or {}).items()}
+    for stat, v in ss["stars"][a].items():
+        ss[f"opt_{stat}_{a}"] = v
     ss["equipped"][a] = list(bd.get("playstyles", []))
     ss["ver"] += 1
 
@@ -91,6 +95,9 @@ if pp := ss.pop("pending_profile", None):
     _apply_profile(pp)
 if pbuild := ss.pop("pending_build", None):
     _apply_build(pbuild)
+if psync := ss.pop("pending_star_sync", None):
+    for _stat, _v in psync[1].items():
+        ss[f"opt_{_stat}_{psync[0]}"] = _v
 
 # Remembered via the URL (?profile=you@x.com) so a bookmark brings your setup back.
 if ss["email"] is None and (qp := st.query_params.get("profile")):
@@ -356,6 +363,18 @@ with st.expander("⚡ Optimizer: plan a level-70 build", expanded=not ss["bought
         "Also the role's targets: " + ", ".join(f"{k} {v}" for k, v in role_extra.items()),
         True, key=f"useextra_{arch_name}_{ss[role_key]}") if role_extra else False
 
+    sc1, sc2, _ = st.columns([1, 1, 1])
+    want_stars = {}
+    for col_, stat in zip((sc1, sc2), B.STARS):
+        st0, mx, tier = arch.stars[stat]
+        k = f"opt_{stat}_{arch_name}"
+        ss.setdefault(k, ss["stars"].get(arch_name, {}).get(stat, st0))
+        want_stars[stat] = col_.select_slider(
+            stat, list(range(st0, mx + 1)), key=k,
+            format_func=lambda n, mx=mx: "★" * n + "☆" * (mx - n),
+            help=f"{arch_name}: {st0}★ to {mx}★. Bought first, from the same AP. "
+                 f"Costs {B.star_cost(stat, tier, st0, mx)} AP to max.")
+
     p1, p2, p3 = st.columns([2.4, 0.8, 0.8])
     want_ps = p1.multiselect("PlayStyles to unlock (blank = picked to suit your priorities)", reachable,
                              max_selections=B.slots_for_level(B.MAX_LEVEL), key=f"wantps_{arch_name}",
@@ -371,7 +390,7 @@ with st.expander("⚡ Optimizer: plan a level-70 build", expanded=not ss["bought
         ph, pw_ = height, weight
         plan = B.optimize_priorities(
             RULES, profile, ROLES, arch_name, priorities, ph, pw_,
-            extra=role_extra if use_extra else None, playstyles=want_ps or None, playstyle_pool=None if want_ps else rdef.get("playstyles"),
+            extra=role_extra if use_extra else None, stars=want_stars, playstyles=want_ps or None, playstyle_pool=None if want_ps else rdef.get("playstyles"),
             specialization=None if spec == "None" else spec,
             accelerate=role_acc if accel.startswith("Role default") else (None if accel == "Any" else accel),
             seed=random.randrange(1_000_000) if surprise else None)
@@ -379,6 +398,7 @@ with st.expander("⚡ Optimizer: plan a level-70 build", expanded=not ss["bought
         if out.feasible:
             ss["bought"][arch_name] = dict(out.build.bought)
             ss["equipped"][arch_name] = list(plan.playstyles)
+            ss["stars"][arch_name] = dict(out.build.stars)
             ss["ver"] += 1
             ss["pending_level"] = True
             extras = [f"planned at {ft_in(plan.height)}, {lbs(plan.weight)}"]
@@ -403,8 +423,9 @@ if ss["note"]:
 # --- Summary + tabs -------------------------------------------------------------------
 bought = ss["bought"].setdefault(arch_name, {})
 budget, exact = B.ap_for_level(RULES, level)
+stars = ss["stars"].setdefault(arch_name, {})
 res = B.evaluate(RULES, profile, B.Build(arch_name, level, height, weight, dict(bought),
-                                         ss["equipped"].get(arch_name, [])))
+                                         ss["equipped"].get(arch_name, []), dict(stars)))
 
 def save_build_ui(key: str):
     """Name + save the current build (or sign in first)."""
@@ -418,7 +439,8 @@ def save_build_ui(key: str):
             st.error("Give the build a name first.")
             return
         ss["profile"]["builds"][name.strip()] = P.build_to_dict(
-            B.Build(arch_name, level, height, weight, dict(bought), ss["equipped"].get(arch_name, [])))
+            B.Build(arch_name, level, height, weight, dict(bought), ss["equipped"].get(arch_name, []),
+                    dict(stars)))
         if safe_save("the build", lambda: P.save_profile(STORAGE, ss["email"], ss["profile"])):
             ss["note"] = ("ok", f"Saved build **{name.strip()}**.")
             st.rerun()
@@ -434,6 +456,7 @@ with m4:
         save_build_ui("pop")
     if st.button("↺ Reset build", width="stretch"):
         ss["bought"][arch_name] = {}
+        ss["stars"][arch_name] = {}
         ss["equipped"][arch_name] = []
         ss["ver"] += 1
         ss["note"] = None
@@ -474,10 +497,12 @@ if view == "attr":
     show_boosts = st.toggle("Show boosts", True, key="show_boosts",
                             help="Off = the in-game 'Attribute Totals: OFF' view: starting values plus what you buy, "
                                  "without facilities, masteries or height/weight. Shows what to buy up to in game.")
-    data = board_data(RULES, arch, profile, height, weight, bought, budget, show_boosts=show_boosts)
+    data = board_data(RULES, arch, profile, height, weight, bought, budget, show_boosts=show_boosts,
+                      stars=res.stars)
     new = attribute_board(data, key=f"board_{arch_name}_{ss['ver']}")
-    if new is not None and new != bought:
-        ss["bought"][arch_name] = new
+    if new is not None and (new[0] != bought or new[1] != res.stars):
+        ss["bought"][arch_name], ss["stars"][arch_name] = new
+        ss["pending_star_sync"] = (arch_name, dict(new[1]))  # optimizer pickers follow the board
         st.rerun()
     st.caption("Drag or click a bar to set what you buy, or use − / + for one point. "
                "Hover a stat for its breakdown and the price of the next point."

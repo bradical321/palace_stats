@@ -52,6 +52,11 @@ CSS = """
 .mastery { background:#a855f7; }
 .facilities { background:#22c55e; }
 .bodyup { background:#f59e0b; }
+.starline { display:flex; align-items:baseline; gap:10px; margin-top:3px; flex-wrap:wrap; }
+.stars { letter-spacing:2px; font-size:1.35rem; color:#facc15; line-height:1; }
+.stars .off { color:rgba(128,128,128,.45); }
+.stars .locked { color:rgba(128,128,128,.18); }
+.starnote { font-size:.8rem; opacity:.7; }
 .bodydown { background:repeating-linear-gradient(135deg, #ef4444 0 3px, rgba(239,68,68,.35) 3px 6px); }
 """
 
@@ -65,7 +70,10 @@ export default function(component) {
   const A = data.attrs, lo = data.scale_min, hi = 99;
   const bought = Object.assign({}, data.bought);
   const pct = v => Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100));
-  const spent = () => Object.keys(A).reduce((s, n) => s + A[n].costs[bought[n] || 0], 0);
+  const S = data.stars || {};
+  const stars = Object.assign({}, data.star_vals || {});
+  const spent = () => Object.keys(A).reduce((s, n) => s + A[n].costs[bought[n] || 0], 0)
+    + Object.keys(S).reduce((s, n) => s + S[n].costs[(stars[n] || S[n].start) - S[n].start], 0);
   const finalOf = n => {
     const a = A[n], b = a.start + (bought[n] || 0);
     return Math.min(99, b + a.bonus.mastery + a.bonus.facilities + a.bonus.body);
@@ -91,7 +99,7 @@ export default function(component) {
   let timer = null;
   const commit = (now) => {
     clearTimeout(timer);
-    const send = () => setStateValue('bought', Object.assign({}, bought));
+    const send = () => setStateValue('build', {bought: Object.assign({}, bought), stars: Object.assign({}, stars)});
     if (now) send(); else timer = setTimeout(send, 450);
   };
 
@@ -165,6 +173,32 @@ export default function(component) {
       }
     }
   }
+  // Other: Skill Moves / Weak Foot, in the same column as Defending (like in game).
+  if (Object.keys(S).length) {
+    const g = document.createElement('div'); g.className = 'group';
+    g.innerHTML = `<div class="gname">Other</div>`;
+    cols.children[data.stars_column].appendChild(g);
+    for (const n of Object.keys(S)) {
+      const st = S[n];
+      const wrap = document.createElement('div'); wrap.className = 'row';
+      wrap.innerHTML = `<div class="top"><span class="name">${n}</span>
+        <button class="btn minus">−</button><button class="btn plus">+</button></div>
+        <div class="starline"><span class="stars"></span><span class="starnote"></span></div>`;
+      g.appendChild(wrap);
+      const starsEl = wrap.querySelector('.stars'), note = wrap.querySelector('.starnote');
+      const minus = wrap.querySelector('.minus'), plus = wrap.querySelector('.plus');
+      const draw = () => {
+        const v = stars[n] || st.start;
+        starsEl.innerHTML = [1,2,3,4,5].map(i => `<span class="${i <= v ? '' : (i <= st.max ? 'off' : 'locked')}">★</span>`).join('');
+        const nextCost = v < st.max ? `next ★ ${st.costs[v + 1 - st.start] - st.costs[v - st.start]} AP` : 'maxed';
+        note.textContent = `${nextCost} · spent ${st.costs[v - st.start]} AP` + (st.max < 5 ? ` · max ${st.max}★` : '');
+        minus.disabled = v <= st.start; plus.disabled = v >= st.max;
+      };
+      minus.onclick = () => { const v = stars[n] || st.start; if (v > st.start) { stars[n] = v - 1; draw(); drawAp(); commit(false); } };
+      plus.onclick  = () => { const v = stars[n] || st.start; if (v < st.max) { stars[n] = v + 1; draw(); drawAp(); commit(false); } };
+      draw();
+    }
+  }
   drawAp();
   return () => clearTimeout(timer);
 }
@@ -175,7 +209,7 @@ _board = st.components.v2.component("attribute_board", css=CSS, js=JS)
 
 def board_data(rules: B.Rules, arch: B.Archetype, profile: B.Profile, height: int, weight: int,
                bought: dict[str, int], budget: int, key_attrs: set[str] = frozenset(),
-               show_boosts: bool = True) -> dict:
+               show_boosts: bool = True, stars: dict[str, int] | None = None) -> dict:
     """show_boosts=False is the in-game 'Attribute Totals: OFF' view: start + bought only."""
     body = B.body_shift(arch, height, weight) if show_boosts else {}
     mastery = B.mastery_bonus(rules, profile.archetype_levels) if show_boosts else {}
@@ -194,16 +228,25 @@ def board_data(rules: B.Rules, arch: B.Archetype, profile: B.Profile, height: in
                       "facilities": profile.facilities.attributes.get(n, 0) if show_boosts else 0,
                       "body": body.get(n, 0)},
         }
+    star_info = {}
+    for stat, (st0, mx, tier) in arch.stars.items():
+        star_info[stat] = {"start": st0, "max": mx,
+                           "costs": [B.star_cost(stat, tier, st0, v) for v in range(st0, mx + 1)]}
+    star_vals = {k: int((stars or {}).get(k, v["start"])) for k, v in star_info.items()}
     return {
         "attrs": attrs, "bought": bought, "budget": budget, "scale_min": SCALE_MIN,
         "columns": [[[g, groups[g]] for g in col] for col in COLUMNS],
+        "stars": star_info, "star_vals": star_vals,
+        "stars_column": next(i for i, col in enumerate(COLUMNS) if "Defending" in col),
     }
 
 
-def attribute_board(data: dict, key: str) -> dict[str, int] | None:
-    """Draw the board. Returns the bought points the user set, or None if untouched."""
-    res = _board(data=data, key=key, default={"bought": None}, on_bought_change=lambda: None)
-    val = res.get("bought") if isinstance(res, dict) else getattr(res, "bought", None)
+def attribute_board(data: dict, key: str) -> tuple[dict[str, int], dict[str, int]] | None:
+    """Draw the board. Returns (bought points, stars) the user set, or None if untouched."""
+    res = _board(data=data, key=key, default={"build": None}, on_build_change=lambda: None)
+    val = res.get("build") if isinstance(res, dict) else getattr(res, "build", None)
     if val is None:
         return None
-    return {k: int(v) for k, v in val.items() if int(v) > 0}
+    bought = {k: int(v) for k, v in (val.get("bought") or {}).items() if int(v) > 0}
+    stars = {k: int(v) for k, v in (val.get("stars") or {}).items()}
+    return bought, stars

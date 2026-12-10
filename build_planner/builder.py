@@ -48,6 +48,18 @@ HEIGHT_CM_PER_STEP = 4
 WEIGHT_KG_PER_STEP = 8
 
 MAX_VALUE = 99
+
+# Skill Moves / Weak Foot: AP to reach each star, by price schedule.
+# Checked against published totals for every outfield archetype (see tests).
+STARS = ("Skill Moves", "Weak Foot")
+STAR_COSTS = {
+    "Skill Moves": {"normal": {3: 10, 4: 20, 5: 35}, "cheap": {3: 8, 4: 15, 5: 25}},
+    "Weak Foot":   {"normal": {3: 20, 4: 35, 5: 50}, "cheap": {3: 15, 4: 25, 5: 40}},  # cheap 2->3 unconfirmed, unused
+}
+
+
+def star_cost(stat: str, tier: str, start: int, target: int) -> int:
+    return sum(STAR_COSTS[stat][tier][s] for s in range(start + 1, target + 1))
 MAX_LEVEL = 70  # the optimizer only plans max-level builds
 
 
@@ -98,6 +110,7 @@ class Archetype:
     signatures: list[str]
     mastery_attrs: tuple[str, str]
     specializations: dict[str, dict]  # name -> {playstyle_plus, reqs, published_ap}
+    stars: dict[str, tuple[int, int, str]] = field(default_factory=dict)  # stat -> (start, max, tier)
 
 
 @dataclass
@@ -141,6 +154,8 @@ def load_rules() -> Rules:
             signatures=[r["signature_1"], r["signature_2"]],
             mastery_attrs=(r["mastery_attr_1"], r["mastery_attr_2"]),
             specializations=specs.get(name, {}),
+            stars={"Skill Moves": (int(r["sm_start"]), int(r["sm_max"]), r["sm_tier"]),
+                   "Weak Foot": (int(r["wf_start"]), int(r["wf_max"]), r["wf_tier"])},
         )
 
     playstyles = {r["playstyle"]: _parse_reqs(r["requirements"]) for r in _read("playstyles.csv")}
@@ -181,6 +196,7 @@ class Build:
     weight: int
     bought: dict[str, int] = field(default_factory=dict)  # points bought per attribute
     playstyles: list[str] = field(default_factory=list)   # chosen regular PlayStyles (slots)
+    stars: dict[str, int] = field(default_factory=dict)     # Skill Moves / Weak Foot target stars
 
 
 # --- Level / AP ----------------------------------------------------------------
@@ -260,6 +276,8 @@ class Result:
     owned_playstyles: list[str]          # signatures + facility + chosen-and-met
     slots: int
     problems: list[str]
+    stars: dict[str, int] = field(default_factory=dict)
+    star_ap: int = 0
 
 
 def accelerate(final: dict[str, int], height: int) -> str:
@@ -308,6 +326,16 @@ def evaluate(rules: Rules, profile: Profile, build: Build, cap_bonuses: bool = F
         build_vals[name], final_vals[name] = bv, fv
         bonuses[name] = {k: v for k, v in bon.items() if v}
 
+    stars, star_ap = {}, 0
+    for stat, (st0, mx, tier) in arch.stars.items():
+        v = int(build.stars.get(stat, st0))
+        if not st0 <= v <= mx:
+            problems.append(f"{stat}: {v}★ is outside {st0}★–{mx}★ for {arch.name}")
+            v = min(max(v, st0), mx)
+        stars[stat] = v
+        star_ap += star_cost(stat, tier, st0, v)
+    spent += star_ap
+
     budget, exact = ap_for_level(rules, build.level)
     if spent > budget:
         problems.append(f"Spent {spent} AP but level {build.level} only gives {budget}")
@@ -329,7 +357,8 @@ def evaluate(rules: Rules, profile: Profile, build: Build, cap_bonuses: bool = F
             problems.append(f"{p} chosen but requirements not met")
 
     return Result(build_vals, final_vals, bonuses, spent, budget, exact,
-                  accelerate(final_vals, build.height), ps_status, spec_status, owned, slots, problems)
+                  accelerate(final_vals, build.height), ps_status, spec_status, owned, slots, problems,
+                  stars, star_ap)
 
 
 # --- Optimizer -----------------------------------------------------------------
@@ -371,6 +400,7 @@ class OptimizeRequest:
     accelerate: str | None = None                              # "Explosive" / "Lengthy" / None
     full_value_to: dict[str, int] = field(default_factory=dict)  # per attr; see _point_value
     spare_ceiling: dict[str, int] = field(default_factory=dict)  # spare AP never takes these past this final value
+    stars: dict[str, int] = field(default_factory=dict)  # Skill Moves / Weak Foot to buy first
 
 
 @dataclass
@@ -410,6 +440,11 @@ def _min_points(arch, bonus_total, req: OptimizeRequest, rules: Rules) -> tuple[
 def optimize(rules: Rules, profile: Profile, req: OptimizeRequest) -> OptimizeResult:
     arch = rules.archetypes[req.archetype]
     budget, _ = ap_for_level(rules, req.level)
+    star_targets = {}
+    for stat, (st0, mx, tier) in arch.stars.items():
+        v = min(max(int(req.stars.get(stat, st0)), st0), mx)
+        star_targets[stat] = v
+        budget -= star_cost(stat, tier, st0, v)  # stars come out of the same AP
     slots = slots_for_level(req.level)
     chosen = [p for p in req.playstyles if p not in arch.signatures
               and p not in profile.facilities.playstyles]
@@ -459,7 +494,7 @@ def optimize(rules: Rules, profile: Profile, req: OptimizeRequest) -> OptimizeRe
                    for a, n in base.items())
     if required > budget:
         return OptimizeResult(False, None, None, required,
-                              f"Targets cost {required} AP; level {req.level} gives {budget} "
+                              f"Targets cost {required} AP; level {req.level} leaves {budget} after stars "
                               f"({required - budget} short)")
 
     # Spend what's left: multiple-choice knapsack over attributes, exact via DP on AP.
@@ -508,7 +543,7 @@ def optimize(rules: Rules, profile: Profile, req: OptimizeRequest) -> OptimizeRe
     bought = {a: base.get(a, 0) + extra.get(a, 0) for a in arch.attrs}
     bought = {a: v for a, v in bought.items() if v}
 
-    b = Build(req.archetype, req.level, req.height, req.weight, bought, chosen)
+    b = Build(req.archetype, req.level, req.height, req.weight, bought, chosen, dict(star_targets))
     res = evaluate(rules, profile, b)
     return OptimizeResult(True, b, res, required,
                           f"Targets cost {required} AP; {res.ap_budget - res.ap_spent} AP left unspent")
@@ -619,7 +654,7 @@ class PlanResult:
 
 def optimize_priorities(rules: Rules, profile: Profile, roles: dict, archetype: str,
                         priorities: dict[str, int], height: int, weight: int, *,
-                        extra: dict[str, int] | None = None,
+                        extra: dict[str, int] | None = None, stars: dict[str, int] | None = None,
                         playstyles: list[str] | None = None, playstyle_pool: list[str] | None = None,
                         specialization: str | None = None, accelerate: str | None = None,
                         seed: int | None = None, spread: float = 0.3) -> PlanResult:
@@ -686,7 +721,7 @@ def optimize_priorities(rules: Rules, profile: Profile, roles: dict, archetype: 
     while True:
         req = OptimizeRequest(archetype, height, weight, playstyles=ps, specialization=specialization,
                               final_targets=floors, weights=weights, accelerate=accelerate,
-                              full_value_to=full_to,
+                              full_value_to=full_to, stars=dict(stars or {}),
                               spare_ceiling={a: full_to[a] for a, t in tags.items() if t[1] == "light"})
         out = optimize(rules, profile, req)
         if out.feasible:
