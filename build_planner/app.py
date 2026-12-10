@@ -14,7 +14,7 @@ import streamlit as st
 # After a deploy, Streamlit reruns this file but keeps the old versions of the
 # modules below in memory, so new code here can call functions they don't have
 # yet. Reload any whose file changed since it was loaded (dependencies first).
-for _name in ("storage", "builder", "profiles", "board"):
+for _name in ("storage", "builder", "profiles", "board", "priorities_ui"):
     _mod = sys.modules.get(_name)
     if _mod is not None and getattr(_mod, "__file__", None):
         if getattr(_mod, "_LOADED_MTIME", None) != os.path.getmtime(_mod.__file__):
@@ -31,6 +31,7 @@ for _dep in (P, _board_mod):
     if getattr(_dep, "B", B) is not B:
         importlib.reload(_dep)
 from board import attribute_board, board_data  # noqa: E402
+from priorities_ui import priority_picker  # noqa: E402
 from storage import _setting, get_storage
 
 st.set_page_config(page_title="Clubs Archetype Optimizer", page_icon="🛠️", layout="wide")
@@ -326,6 +327,7 @@ def _apply_role(set_body: bool = True):
     r = B.get_role(ROLES, arch_name, ss[f"role_{arch_name}"])
     for cat in CATS:
         ss[_pr_key(cat)] = LEVELS[r["priorities"][cat]]
+    ss["pr_ver"] = ss.get("pr_ver", 0) + 1  # redraw the picker with the role's levels
     if set_body:
         ss[hk], ss[wk] = B.role_body(RULES, ROLES, arch_name, ss[f"role_{arch_name}"])
 
@@ -362,17 +364,19 @@ with st.expander("⚡ Optimizer: plan a level-70 build", expanded=not ss["bought
                 "Very high = 84+ · **Max = top stats as high as they go** (pace 97+, Agility/Reactions/Vision/"
                 "Finishing/Shot Power 93+), the rest 87+")
     st.caption("Stamina, Slide Tackle, Heading, Jumping, Crossing and Curve only get spare AP unless a role target "
-               "or PlayStyle asks for them. Hover a slider to see its stats.")
-    cols = st.columns(3)
-    priorities = {}
-    for i, cat in enumerate(CATS):
+               "or PlayStyle asks for them. Click a bar to set a level.")
+    priorities = {cat: LEVELS.index(ss[_pr_key(cat)]) for cat in CATS}
+    descr = {}
+    for cat in CATS:
         g = ROLES["categories"][cat]
-        with cols[i % 3]:
-            priorities[cat] = LEVELS.index(st.select_slider(
-                cat, LEVELS, key=_pr_key(cat),
-                help=f"Top stats: {', '.join(f'{k} (Max {v})' for k, v in g['key'].items())}"
-                     + (f" · Also: {', '.join(g['core'])}" if g["core"] else "")
-                     + (f" · Spare AP only: {', '.join(g['light'])}" if g["light"] else "")))
+        descr[cat] = ("Top: " + ", ".join(f"{k} ({v})" for k, v in g["key"].items())
+                      + (f" · Also: {', '.join(g['core'])}" if g["core"] else "")
+                      + (f" · Spare AP only: {', '.join(g['light'])}" if g["light"] else ""))
+    picked = priority_picker(descr, LEVELS, priorities, key=f"prio_{arch_name}_{ss.get('pr_ver', 0)}")
+    if picked is not None and picked != priorities:
+        for cat, v in picked.items():
+            ss[_pr_key(cat)] = LEVELS[v]
+        st.rerun()
     role_extra = rdef.get("extra") or {}
     use_extra = bool(role_extra) and st.checkbox(
         "Also the role's targets: " + ", ".join(f"{k} {v}" for k, v in role_extra.items()),
@@ -396,19 +400,21 @@ with st.expander("⚡ Optimizer: plan a level-70 build", expanded=not ss["bought
                              help="Signature and facility PlayStyles are already yours and don't use a slot.")
     p2.write(""); p3.write("")
     go = p2.button("Optimize", type="primary", width="stretch")
-    surprise = p3.button("🎲 Surprise me", width="stretch",
-                         help="A different build within the same priorities.")
+    surprise = p3.button("🎲 Reroll", width="stretch", key="reroll_panel",
+                         help="Same settings, a different spread of points: pushes one or two of your "
+                              "high-priority stats to the top. Optimize always gives the same best build.")
     st.caption("Att. Position, FK Accuracy, Penalties and Volleys only get points when a PlayStyle or "
                "Specialization needs them." + (f" Role source: {rdef['source']}." if rdef.get("source") else ""))
 
-    if go or surprise:
-        ph, pw_ = height, weight
+    def run_plan(reroll: bool):
+        """Plan with the settings above. reroll = same settings, a different spread of points."""
         plan = B.optimize_priorities(
-            RULES, profile, ROLES, arch_name, priorities, ph, pw_,
-            extra=role_extra if use_extra else None, stars=want_stars, playstyles=want_ps or None, playstyle_pool=None if want_ps else rdef.get("playstyles"),
+            RULES, profile, ROLES, arch_name, priorities, height, weight,
+            extra=role_extra if use_extra else None, stars=want_stars, playstyles=want_ps or None,
+            playstyle_pool=None if want_ps else rdef.get("playstyles"),
             specialization=None if spec == "None" else spec,
             accelerate=role_acc if accel.startswith("Role default") else (None if accel == "Any" else accel),
-            seed=random.randrange(1_000_000) if surprise else None)
+            seed=random.randrange(1_000_000) if reroll else None)
         out = plan.outcome
         if out.feasible:
             ss["bought"][arch_name] = dict(out.build.bought)
@@ -421,15 +427,18 @@ with st.expander("⚡ Optimizer: plan a level-70 build", expanded=not ss["bought
                 extras.append(plan.accelerate)
             if plan.specialization:
                 extras.append(f"{plan.specialization} unlocked")
-            note = f"Loaded a plan{' (surprise)' if surprise else ''}: {', '.join(extras)}. {out.message}."
+            note = f"{'Rerolled' if reroll else 'Optimized'}: {', '.join(extras)}. {out.message}."
             if plan.relaxed:
                 note += f" To fit the AP: {B.summarize_relaxed(plan.relaxed)}."
             if plan.spikes:
-                note += f" Pushed to the max this time: {', '.join(plan.spikes)}."
+                note += f" This roll pushed: {', '.join(plan.spikes)}."
             ss["note"] = ("ok", note)
         else:
             ss["note"] = ("err", f"Can't build that: {out.message}")
         st.rerun()
+
+    if go or surprise:
+        run_plan(reroll=surprise)
 
 if ss["note"]:
     kind, msg = ss["note"]
@@ -467,6 +476,10 @@ m2.metric("AcceleRATE", res.accelerate)
 unlocked_specs = [n for n, s_ in res.specializations.items() if s_["met"]]
 m3.metric("Specialization", ", ".join(unlocked_specs) or "none yet")
 with m4:
+    if st.button("🎲 Reroll", width="stretch", key="reroll_top",
+                 help="Re-plan with your optimizer settings, but a different spread of points. "
+                      "Same priorities, stars and targets."):
+        run_plan(reroll=True)
     with st.popover("💾 Save build", width="stretch"):
         save_build_ui("pop")
     if st.button("↺ Reset build", width="stretch"):
