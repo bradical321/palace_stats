@@ -99,6 +99,24 @@ if ss["email"] is None and (qp := st.query_params.get("profile")):
         ss["email"], ss["profile"] = P.normalize_email(qp), prof
         _apply_profile(prof)
 
+def safe_save(what: str, fn) -> bool:
+    """Run a storage write; on failure show a message instead of crashing the page."""
+    try:
+        fn()
+        return True
+    except Exception as e:  # Drive errors, network, permissions
+        reason = ""
+        try:
+            import json as _json
+            err = _json.loads(getattr(e, "content", b"{}"))["error"]
+            reason = f" ({err.get('code')}: {err.get('message', '')[:140]})"
+        except Exception:
+            reason = f" ({type(e).__name__})"
+        st.error(f"Couldn't save {what}{reason}. Nothing was lost on this page; try again, "
+                 "or tell the admin if it keeps happening.")
+        return False
+
+
 def signin_form(form_key: str):
     with st.form(form_key, border=False):
         email_in = st.text_input("Email", placeholder="you@example.com", key=f"{form_key}_email")
@@ -137,6 +155,7 @@ with st.sidebar:
                    "types your email can see your profile unless you add a PIN.")
 
     st.header("Your setup")
+    save_slot = st.container()  # Save setup button goes here, filled in below once values are known
     with st.expander("Archetype levels (masteries)"):
         st.caption("Each archetype's level gives every build permanent boosts at levels 10, 30 and 55, "
                    "so only the bracket matters.")
@@ -147,7 +166,7 @@ with st.sidebar:
             levels[a] = st.segmented_control(
                 f"{a} · {m1} / {m2}", list(MASTERY_BRACKETS), format_func=MASTERY_BRACKETS.get,
                 key=f"lvl_{a}", width="stretch") or 0
-    with st.expander("Club facilities", expanded=True):
+    with st.expander("Club facilities"):
         st.caption("Your club's setup. Untick anything you don't have.")
         fac_attrs = {}
         for n, v in CLUB_FAC.attributes.items():
@@ -160,23 +179,29 @@ with st.sidebar:
             if st.checkbox(f"{p} PlayStyle", key=f"facps_{p}"):
                 fac_styles.append(p)
 
+    with save_slot:
+        if ss["email"]:
+            if st.button("💾 Save setup", type="primary", width="stretch",
+                         help="Saves your archetype levels and facility ticks to your profile."):
+                prof = ss["profile"]
+                prof["archetype_levels"] = {a: l for a, l in levels.items() if l}
+                prof["facilities_off"] = [n for n in CLUB_FAC.attributes if n not in fac_attrs] + \
+                                         [p for p in CLUB_FAC.playstyles if p not in fac_styles]
+                if safe_save("your setup", lambda: P.save_profile(STORAGE, ss["email"], prof)):
+                    st.toast("Setup saved")
+        else:
+            st.caption("Sign in above to save these.")
+
     if ss["email"]:
-        if st.button("💾 Save setup", type="primary", width="stretch"):
-            prof = ss["profile"]
-            prof["archetype_levels"] = {a: l for a, l in levels.items() if l}
-            prof["facilities_off"] = [n for n in CLUB_FAC.attributes if n not in fac_attrs] + \
-                                     [p for p in CLUB_FAC.playstyles if p not in fac_styles]
-            P.save_profile(STORAGE, ss["email"], prof)
-            st.toast("Setup saved")
         with st.expander("PIN"):
             st.caption("Optional. With a PIN, your profile can't be opened from just your email.")
             new_pin = st.text_input("New PIN (blank = remove)", type="password", max_chars=8, key="new_pin")
             if st.button("Set PIN", width="stretch"):
                 P.set_pin(ss["profile"], new_pin or None)
-                P.save_profile(STORAGE, ss["email"], ss["profile"])
-                if new_pin:  # don't auto-load from the URL any more
-                    st.query_params.clear()
-                st.toast("PIN set" if new_pin else "PIN removed")
+                if safe_save("your PIN", lambda: P.save_profile(STORAGE, ss["email"], ss["profile"])):
+                    if new_pin:  # don't auto-load from the URL any more
+                        st.query_params.clear()
+                    st.toast("PIN set" if new_pin else "PIN removed")
 
     # --- Club admin: edit the club's facilities --------------------------------------
     with st.expander("Club admin"):
@@ -217,9 +242,10 @@ with st.sidebar:
                 if bad:
                     st.error(f"Fix these rows: {', '.join(map(str, bad))}")
                 else:
-                    P.save_club_facilities(STORAGE, B.Facilities(attrs, styles))
-                    ss["fac_ver"] += 1
-                    st.rerun()
+                    if safe_save("club facilities",
+                                 lambda: P.save_club_facilities(STORAGE, B.Facilities(attrs, styles))):
+                        ss["fac_ver"] += 1
+                        st.rerun()
 
 profile = B.Profile(archetype_levels={a: l for a, l in levels.items() if l},
                     facilities=B.Facilities(fac_attrs, fac_styles))
@@ -391,9 +417,9 @@ def save_build_ui(key: str):
             return
         ss["profile"]["builds"][name.strip()] = P.build_to_dict(
             B.Build(arch_name, level, height, weight, dict(bought), ss["equipped"].get(arch_name, [])))
-        P.save_profile(STORAGE, ss["email"], ss["profile"])
-        ss["note"] = ("ok", f"Saved build **{name.strip()}**.")
-        st.rerun()
+        if safe_save("the build", lambda: P.save_profile(STORAGE, ss["email"], ss["profile"])):
+            ss["note"] = ("ok", f"Saved build **{name.strip()}**.")
+            st.rerun()
 
 
 m1, m2, m3, m4 = st.columns([1, 1, 1, 0.9])
@@ -508,5 +534,5 @@ if view == "saved":
                     st.rerun()
                 if r3.button("Delete", key=f"del_{n}", width="stretch"):
                     del builds[n]
-                    P.save_profile(STORAGE, ss["email"], ss["profile"])
-                    st.rerun()
+                    if safe_save("the change", lambda: P.save_profile(STORAGE, ss["email"], ss["profile"])):
+                        st.rerun()
