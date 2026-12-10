@@ -387,7 +387,9 @@ with st.expander("⚡ Optimizer: plan a level-70 build", expanded=not ss["bought
     for col_, stat in zip((sc1, sc2), B.STARS):
         st0, mx, tier = arch.stars[stat]
         k = f"opt_{stat}_{arch_name}"
-        ss.setdefault(k, ss["stars"].get(arch_name, {}).get(stat, st0))
+        # Weak Foot defaults to 4★ for planned builds (every archetype can reach it).
+        default_star = min(max(4, st0), mx) if stat == "Weak Foot" else st0
+        ss.setdefault(k, ss["stars"].get(arch_name, {}).get(stat, default_star))
         want_stars[stat] = col_.select_slider(
             stat, list(range(st0, mx + 1)), key=k,
             format_func=lambda n, mx=mx: "★" * n + "☆" * (mx - n),
@@ -400,7 +402,7 @@ with st.expander("⚡ Optimizer: plan a level-70 build", expanded=not ss["bought
                              help="Signature and facility PlayStyles are already yours and don't use a slot.")
     p2.write(""); p3.write("")
     go = p2.button("Optimize", type="primary", width="stretch")
-    surprise = p3.button("🎲 Reroll", width="stretch", key="reroll_panel",
+    surprise = p3.button("🎲 Reallocate", width="stretch", key="reroll_panel",
                          help="Same settings, a different spread of points: pushes one or two of your "
                               "high-priority stats to the top. Optimize always gives the same best build.")
     st.caption("Att. Position, FK Accuracy, Penalties and Volleys only get points when a PlayStyle or "
@@ -427,7 +429,7 @@ with st.expander("⚡ Optimizer: plan a level-70 build", expanded=not ss["bought
                 extras.append(plan.accelerate)
             if plan.specialization:
                 extras.append(f"{plan.specialization} unlocked")
-            note = f"{'Rerolled' if reroll else 'Optimized'}: {', '.join(extras)}. {out.message}."
+            note = f"{'Reallocated' if reroll else 'Optimized'}: {', '.join(extras)}. {out.message}."
             if plan.relaxed:
                 note += f" To fit the AP: {B.summarize_relaxed(plan.relaxed)}."
             if plan.spikes:
@@ -470,25 +472,28 @@ def save_build_ui(key: str):
             st.rerun()
 
 
-m1, m2, m3, m4 = st.columns([1, 1, 1, 0.9])
+m1, m2, m3 = st.columns(3)
 m1.metric("AP spent", f"{res.ap_spent:,} / {res.ap_budget:,}")
 m2.metric("AcceleRATE", res.accelerate)
 unlocked_specs = [n for n, s_ in res.specializations.items() if s_["met"]]
 m3.metric("Specialization", ", ".join(unlocked_specs) or "none yet")
-with m4:
-    if st.button("🎲 Reroll", width="stretch", key="reroll_top",
-                 help="Re-plan with your optimizer settings, but a different spread of points. "
-                      "Same priorities, stars and targets."):
-        run_plan(reroll=True)
-    with st.popover("💾 Save build", width="stretch"):
-        save_build_ui("pop")
-    if st.button("↺ Reset build", width="stretch"):
-        ss["bought"][arch_name] = {}
-        ss["stars"][arch_name] = {}
-        ss["equipped"][arch_name] = []
-        ss["ver"] += 1
-        ss["note"] = None
-        st.rerun()
+
+b1, b2, b3 = st.columns(3)
+if b1.button("🎲 Reallocate points", width="stretch", key="reroll_top",
+             help="Re-plan with your optimizer settings, but a different spread of points: pushes one or two "
+                  "of your high-priority stats to the top. Same priorities, stars and targets."):
+    run_plan(reroll=True)
+with b2.popover("💾 Save build", width="stretch"):
+    save_build_ui("pop")
+if b3.button("↺ Clear build", width="stretch",
+             help="Back to the archetype's starting values: no points, no extra stars. "
+                  "Handy for entering a build by hand."):
+    ss["bought"][arch_name] = {}
+    ss["stars"][arch_name] = {}
+    ss["equipped"][arch_name] = []
+    ss["ver"] += 1
+    ss["note"] = None
+    st.rerun()
 for p in res.problems:
     if "chosen but" not in p:
         st.warning(p)
