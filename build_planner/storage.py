@@ -57,6 +57,7 @@ class LocalStorage:
         return pd.read_csv(path, **kwargs)
 
     def write_csv(self, name: str, df: pd.DataFrame) -> None:
+        os.makedirs(self.data_dir, exist_ok=True)
         df.to_csv(self._path(name), index=False)
 
 

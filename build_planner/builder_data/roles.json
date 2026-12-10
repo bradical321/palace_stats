@@ -1,211 +1,827 @@
 {
-  "_about": "Role profiles for the level-70 optimizer, drawn from published FC 27 builds (sources in README). primary: aim for 89-92 final. secondary: aim for 80+. tertiary: nice to have. skip: never buy. Everything else gets a small weight. body is [height cm, weight kg]. accelerate/specialization are the role's defaults and can be overridden in the app. This is opinion, not game data: edit freely.",
-
-  "tiers": {
-    "primary":   {"floor": 89, "weight": 1.0},
-    "secondary": {"floor": 80, "weight": 0.6},
-    "tertiary":  {"floor": null, "weight": 0.3},
-    "other":     {"floor": null, "weight": 0.05},
-    "skip":      {"floor": null, "weight": 0.0}
+  "_about": "Optimizer settings. Sliders match the in-game groups. In each group: 'key' stats are the ones people push hard (the number is what Max aims for, e.g. pace 97, if cap + boosts allow); 'core' stats get the level's minimum; 'light' stats (Stamina, Slide Tackle, Heading, Jumping, Crossing, Curve) only get spare AP, at reduced weight and never past 84 unless a role target or PlayStyle asks. 'levels': floor/key_floor = minimum FINAL value, weight = share of spare AP, full_value_to = points count fully up to this. Att. Position, FK Acc., Penalties, Volleys are in no slider. Roles are presets: slider levels, extra single-stat minimums, body, AcceleRATE, Specialization, PlayStyle pool. Opinion, not game data: edit freely.",
+  "categories": {
+    "Pace": {
+      "key": {
+        "Acceleration": 97,
+        "Sprint Speed": 97
+      },
+      "core": [],
+      "light": []
+    },
+    "Ball Control": {
+      "key": {
+        "Agility": 93,
+        "Reactions": 93
+      },
+      "core": [
+        "Ball Control",
+        "Dribbling",
+        "Balance",
+        "Composure"
+      ],
+      "light": []
+    },
+    "Passing": {
+      "key": {
+        "Vision": 93
+      },
+      "core": [
+        "Short Pass",
+        "Long Pass"
+      ],
+      "light": [
+        "Crossing",
+        "Curve"
+      ]
+    },
+    "Shooting": {
+      "key": {
+        "Finishing": 93,
+        "Shot Power": 93
+      },
+      "core": [
+        "Long Shots"
+      ],
+      "light": []
+    },
+    "Defending": {
+      "key": {
+        "Def. Aware": 92,
+        "Stand Tackle": 92
+      },
+      "core": [
+        "Interceptions"
+      ],
+      "light": [
+        "Slide Tackle",
+        "Heading Acc."
+      ]
+    },
+    "Physical": {
+      "key": {
+        "Strength": 92
+      },
+      "core": [
+        "Aggression"
+      ],
+      "light": [
+        "Stamina",
+        "Jumping"
+      ]
+    }
   },
-
-  "global": {
-    "floors": {"Acceleration": 85, "Sprint Speed": 85, "Ball Control": 75, "Balance": 75, "Reactions": 80, "Stamina": 80},
-    "skip": ["Penalties", "FK Acc.", "Att. Position", "Volleys"]
-  },
-
+  "levels": [
+    {
+      "name": "Off",
+      "floor": null,
+      "key_floor": null,
+      "weight": 0.0,
+      "key_weight": 0.0,
+      "full_value_to": 0,
+      "key_full_value_to": 0
+    },
+    {
+      "name": "Low",
+      "floor": null,
+      "key_floor": null,
+      "weight": 0.2,
+      "key_weight": 0.25,
+      "full_value_to": 80,
+      "key_full_value_to": 80
+    },
+    {
+      "name": "Medium",
+      "floor": 75,
+      "key_floor": 75,
+      "weight": 0.45,
+      "key_weight": 0.5,
+      "full_value_to": 84,
+      "key_full_value_to": 85
+    },
+    {
+      "name": "High",
+      "floor": 80,
+      "key_floor": 82,
+      "weight": 0.7,
+      "key_weight": 0.85,
+      "full_value_to": 87,
+      "key_full_value_to": 89
+    },
+    {
+      "name": "Very high",
+      "floor": 84,
+      "key_floor": 87,
+      "weight": 0.9,
+      "key_weight": 1.2,
+      "full_value_to": 89,
+      "key_full_value_to": 92
+    },
+    {
+      "name": "Max",
+      "floor": 87,
+      "key_floor": "stat",
+      "weight": 1.0,
+      "key_weight": 1.6,
+      "full_value_to": 90,
+      "key_full_value_to": "stat"
+    }
+  ],
   "archetypes": {
     "Marauder": [
-      {"role": "Attacking full-back", "source": "dexerto defenders",
-       "primary": ["Acceleration", "Sprint Speed", "Stamina", "Crossing"],
-       "secondary": ["Stand Tackle", "Interceptions", "Def. Aware", "Dribbling", "Ball Control", "Short Pass", "Curve"],
-       "tertiary": ["Agility", "Reactions"],
-       "body": [183, 75], "accelerate": null, "specialization": "Speedster",
-       "playstyles": ["Rapid", "Jockey", "Relentless", "Slide Tackle", "Technical", "Intercept"]},
-      {"role": "Defensive full-back",
-       "primary": ["Acceleration", "Sprint Speed", "Stand Tackle", "Def. Aware", "Interceptions"],
-       "secondary": ["Stamina", "Slide Tackle", "Crossing", "Reactions", "Aggression", "Strength"],
-       "tertiary": ["Ball Control", "Short Pass"],
-       "body": [180, 75], "accelerate": null, "specialization": "Marauder+",
-       "playstyles": ["Jockey", "Anticipate", "Intercept", "Slide Tackle", "Relentless", "Block"]},
-      {"role": "Box-to-box mid",
-       "primary": ["Stamina", "Sprint Speed", "Acceleration", "Short Pass"],
-       "secondary": ["Interceptions", "Stand Tackle", "Ball Control", "Dribbling", "Long Pass", "Vision", "Reactions"],
-       "tertiary": ["Def. Aware", "Composure", "Shot Power"],
-       "body": [180, 75], "accelerate": null, "specialization": null,
-       "playstyles": ["Relentless", "Tiki Taka", "Intercept", "Rapid", "Anticipate", "Pinged Pass"]}
+      {
+        "role": "Attacking full-back",
+        "source": "dexerto defenders",
+        "priorities": {
+          "Pace": 5,
+          "Ball Control": 3,
+          "Passing": 4,
+          "Shooting": 0,
+          "Defending": 4,
+          "Physical": 2
+        },
+        "extra": {
+          "Stamina": 85,
+          "Crossing": 89
+        },
+        "body": [
+          183,
+          75
+        ],
+        "accelerate": null,
+        "specialization": "Speedster",
+        "playstyles": [
+          "Rapid",
+          "Jockey",
+          "Relentless",
+          "Slide Tackle",
+          "Technical",
+          "Intercept"
+        ]
+      },
+      {
+        "role": "Defensive full-back",
+        "priorities": {
+          "Pace": 5,
+          "Ball Control": 3,
+          "Passing": 2,
+          "Shooting": 0,
+          "Defending": 5,
+          "Physical": 3
+        },
+        "extra": {
+          "Stamina": 85
+        },
+        "body": [
+          180,
+          75
+        ],
+        "accelerate": null,
+        "specialization": "Marauder+",
+        "playstyles": [
+          "Jockey",
+          "Anticipate",
+          "Intercept",
+          "Slide Tackle",
+          "Relentless",
+          "Block"
+        ]
+      },
+      {
+        "role": "Box-to-box mid",
+        "priorities": {
+          "Pace": 4,
+          "Ball Control": 4,
+          "Passing": 4,
+          "Shooting": 1,
+          "Defending": 4,
+          "Physical": 3
+        },
+        "extra": {
+          "Stamina": 85
+        },
+        "body": [
+          180,
+          75
+        ],
+        "accelerate": null,
+        "specialization": null,
+        "playstyles": [
+          "Relentless",
+          "Tiki Taka",
+          "Intercept",
+          "Rapid",
+          "Anticipate",
+          "Pinged Pass"
+        ]
+      }
     ],
     "Boss": [
-      {"role": "Stopper CB", "source": "proclubshq CB builds; dexerto defenders",
-       "primary": ["Def. Aware", "Stand Tackle", "Strength", "Aggression", "Heading Acc."],
-       "secondary": ["Reactions", "Jumping", "Sprint Speed", "Acceleration", "Interceptions"],
-       "tertiary": ["Slide Tackle", "Stamina", "Composure"],
-       "skip": ["Finishing", "Long Shots", "Curve", "Crossing"],
-       "body": [190, 84], "accelerate": "Lengthy", "specialization": null,
-       "playstyles": ["Anticipate", "Intercept", "Block", "Jockey"]},
-      {"role": "Recovery CB", "source": "proclubshq CB builds (van de Ven, Rüdiger)",
-       "primary": ["Def. Aware", "Stand Tackle", "Acceleration", "Sprint Speed"],
-       "secondary": ["Strength", "Aggression", "Heading Acc.", "Reactions", "Interceptions", "Jumping"],
-       "tertiary": ["Slide Tackle", "Stamina", "Composure"],
-       "skip": ["Finishing", "Long Shots", "Curve", "Crossing"],
-       "body": [190, 86], "accelerate": "Lengthy", "specialization": null,
-       "playstyles": ["Anticipate", "Intercept", "Jockey", "Block"]},
-      {"role": "Aerial CB", "source": "proclubshq CB builds (Maguire, Vidić)",
-       "primary": ["Heading Acc.", "Jumping", "Strength", "Def. Aware"],
-       "secondary": ["Aggression", "Stand Tackle", "Reactions", "Sprint Speed", "Acceleration"],
-       "tertiary": ["Interceptions", "Slide Tackle", "Stamina"],
-       "skip": ["Finishing", "Long Shots", "Curve", "Crossing"],
-       "body": [193, 95], "accelerate": "Lengthy", "specialization": null,
-       "playstyles": ["Anticipate", "Intercept", "Block", "Jockey"]}
+      {
+        "role": "Stopper CB",
+        "source": "proclubshq CB builds; dexerto defenders",
+        "priorities": {
+          "Pace": 4,
+          "Ball Control": 3,
+          "Passing": 1,
+          "Shooting": 0,
+          "Defending": 5,
+          "Physical": 5
+        },
+        "extra": {
+          "Heading Acc.": 90,
+          "Jumping": 89
+        },
+        "body": [
+          190,
+          84
+        ],
+        "accelerate": "Lengthy",
+        "specialization": null,
+        "playstyles": [
+          "Anticipate",
+          "Intercept",
+          "Block",
+          "Jockey"
+        ]
+      },
+      {
+        "role": "Recovery CB",
+        "source": "proclubshq CB builds (van de Ven, Rüdiger)",
+        "priorities": {
+          "Pace": 5,
+          "Ball Control": 3,
+          "Passing": 1,
+          "Shooting": 0,
+          "Defending": 5,
+          "Physical": 4
+        },
+        "extra": {
+          "Heading Acc.": 87
+        },
+        "body": [
+          190,
+          86
+        ],
+        "accelerate": "Lengthy",
+        "specialization": null,
+        "playstyles": [
+          "Anticipate",
+          "Intercept",
+          "Jockey",
+          "Block"
+        ]
+      },
+      {
+        "role": "Aerial CB",
+        "source": "proclubshq CB builds (Maguire, Vidić)",
+        "priorities": {
+          "Pace": 3,
+          "Ball Control": 3,
+          "Passing": 1,
+          "Shooting": 0,
+          "Defending": 5,
+          "Physical": 5
+        },
+        "extra": {
+          "Heading Acc.": 92,
+          "Jumping": 92
+        },
+        "body": [
+          193,
+          95
+        ],
+        "accelerate": "Lengthy",
+        "specialization": null,
+        "playstyles": [
+          "Anticipate",
+          "Intercept",
+          "Block",
+          "Jockey"
+        ]
+      }
     ],
     "Progressor": [
-      {"role": "Ball-playing CB", "source": "proclubshq CB builds; dexerto defenders",
-       "primary": ["Def. Aware", "Stand Tackle", "Composure", "Interceptions"],
-       "secondary": ["Long Pass", "Short Pass", "Acceleration", "Sprint Speed", "Ball Control", "Reactions", "Vision"],
-       "tertiary": ["Strength", "Jumping", "Heading Acc.", "Stamina"],
-       "skip": ["Finishing", "Long Shots", "Curve", "Crossing"],
-       "body": [190, 80], "accelerate": "Lengthy", "specialization": "Janitor",
-       "playstyles": ["Intercept", "Pinged Pass", "Jockey", "Aerial Fortress", "Block"]},
-      {"role": "Quick CB", "source": "proclubshq CB builds (Saliba)",
-       "primary": ["Def. Aware", "Sprint Speed", "Acceleration", "Stand Tackle"],
-       "secondary": ["Composure", "Long Pass", "Interceptions", "Strength", "Reactions", "Slide Tackle"],
-       "tertiary": ["Short Pass", "Jumping", "Heading Acc."],
-       "skip": ["Finishing", "Long Shots", "Curve", "Crossing"],
-       "body": [193, 90], "accelerate": "Lengthy", "specialization": "Janitor",
-       "playstyles": ["Intercept", "Jockey", "Pinged Pass", "Block"]}
+      {
+        "role": "Ball-playing CB",
+        "source": "proclubshq CB builds; dexerto defenders",
+        "priorities": {
+          "Pace": 4,
+          "Ball Control": 4,
+          "Passing": 4,
+          "Shooting": 0,
+          "Defending": 5,
+          "Physical": 3
+        },
+        "extra": {
+          "Heading Acc.": 85
+        },
+        "body": [
+          190,
+          80
+        ],
+        "accelerate": "Lengthy",
+        "specialization": "Janitor",
+        "playstyles": [
+          "Intercept",
+          "Pinged Pass",
+          "Jockey",
+          "Aerial Fortress",
+          "Block"
+        ]
+      },
+      {
+        "role": "Quick CB",
+        "source": "proclubshq CB builds (Saliba)",
+        "priorities": {
+          "Pace": 5,
+          "Ball Control": 3,
+          "Passing": 3,
+          "Shooting": 0,
+          "Defending": 5,
+          "Physical": 3
+        },
+        "extra": {
+          "Heading Acc.": 85
+        },
+        "body": [
+          193,
+          90
+        ],
+        "accelerate": "Lengthy",
+        "specialization": "Janitor",
+        "playstyles": [
+          "Intercept",
+          "Jockey",
+          "Pinged Pass",
+          "Block"
+        ]
+      }
     ],
     "Disruptor": [
-      {"role": "Ball-winning CDM", "source": "dexerto midfielders",
-       "primary": ["Interceptions", "Def. Aware", "Reactions", "Stamina", "Stand Tackle", "Aggression"],
-       "secondary": ["Acceleration", "Sprint Speed", "Strength", "Balance", "Short Pass", "Ball Control"],
-       "tertiary": ["Long Pass", "Composure"],
-       "skip": ["Finishing", "Long Shots", "Curve", "Crossing"],
-       "body": [188, 82], "accelerate": null, "specialization": "Disruptor+",
-       "playstyles": ["Bruiser", "Press Proven", "Intercept", "Anticipate", "Block"]},
-      {"role": "Box-to-box mid",
-       "primary": ["Stamina", "Interceptions", "Short Pass", "Sprint Speed"],
-       "secondary": ["Stand Tackle", "Def. Aware", "Ball Control", "Acceleration", "Reactions", "Long Pass", "Strength"],
-       "tertiary": ["Composure", "Vision", "Shot Power"],
-       "body": [183, 75], "accelerate": null, "specialization": null,
-       "playstyles": ["Intercept", "Tiki Taka", "Press Proven", "Anticipate", "Quick Step"]}
+      {
+        "role": "Ball-winning CDM",
+        "source": "dexerto midfielders",
+        "priorities": {
+          "Pace": 4,
+          "Ball Control": 4,
+          "Passing": 3,
+          "Shooting": 0,
+          "Defending": 5,
+          "Physical": 4
+        },
+        "extra": {
+          "Stamina": 85
+        },
+        "body": [
+          188,
+          82
+        ],
+        "accelerate": null,
+        "specialization": "Disruptor+",
+        "playstyles": [
+          "Bruiser",
+          "Press Proven",
+          "Intercept",
+          "Anticipate",
+          "Block"
+        ]
+      },
+      {
+        "role": "Box-to-box mid",
+        "priorities": {
+          "Pace": 4,
+          "Ball Control": 4,
+          "Passing": 4,
+          "Shooting": 1,
+          "Defending": 4,
+          "Physical": 3
+        },
+        "extra": {
+          "Stamina": 85
+        },
+        "body": [
+          183,
+          75
+        ],
+        "accelerate": null,
+        "specialization": null,
+        "playstyles": [
+          "Intercept",
+          "Tiki Taka",
+          "Press Proven",
+          "Anticipate",
+          "Quick Step"
+        ]
+      }
     ],
     "Recycler": [
-      {"role": "Holding CDM", "source": "realsport101 CDM; dexerto midfielders",
-       "primary": ["Interceptions", "Def. Aware", "Short Pass", "Long Pass", "Composure", "Reactions"],
-       "secondary": ["Stand Tackle", "Ball Control", "Strength", "Stamina", "Vision", "Agility", "Acceleration", "Sprint Speed"],
-       "tertiary": ["Aggression", "Dribbling"],
-       "skip": ["Finishing", "Curve", "Crossing"],
-       "body": [188, 77], "accelerate": null, "specialization": "Recycler+",
-       "playstyles": ["Anticipate", "Tiki Taka", "Pinged Pass", "Jockey", "Bruiser"]},
-      {"role": "Box-to-box CM", "source": "proclubshq CM builds (Valverde, Szoboszlai, Gerrard)",
-       "primary": ["Shot Power", "Stamina", "Short Pass", "Long Shots"],
-       "secondary": ["Ball Control", "Composure", "Interceptions", "Def. Aware", "Reactions", "Acceleration", "Sprint Speed", "Long Pass"],
-       "tertiary": ["Stand Tackle", "Vision", "Finishing"],
-       "body": [183, 75], "accelerate": null, "specialization": null,
-       "playstyles": ["Anticipate", "Jockey", "Tiki Taka", "Power Shot"]}
+      {
+        "role": "Holding CDM",
+        "source": "realsport101 CDM; dexerto midfielders",
+        "priorities": {
+          "Pace": 4,
+          "Ball Control": 5,
+          "Passing": 5,
+          "Shooting": 0,
+          "Defending": 5,
+          "Physical": 3
+        },
+        "extra": {},
+        "body": [
+          188,
+          77
+        ],
+        "accelerate": null,
+        "specialization": "Recycler+",
+        "playstyles": [
+          "Anticipate",
+          "Tiki Taka",
+          "Pinged Pass",
+          "Jockey",
+          "Bruiser"
+        ]
+      },
+      {
+        "role": "Box-to-box CM",
+        "source": "proclubshq CM builds (Valverde, Szoboszlai, Gerrard)",
+        "priorities": {
+          "Pace": 4,
+          "Ball Control": 4,
+          "Passing": 4,
+          "Shooting": 4,
+          "Defending": 3,
+          "Physical": 3
+        },
+        "extra": {
+          "Stamina": 85
+        },
+        "body": [
+          183,
+          75
+        ],
+        "accelerate": null,
+        "specialization": null,
+        "playstyles": [
+          "Anticipate",
+          "Jockey",
+          "Tiki Taka",
+          "Power Shot"
+        ]
+      }
     ],
     "Maestro": [
-      {"role": "Deep playmaker", "source": "dexerto midfielders",
-       "primary": ["Vision", "Short Pass", "Long Pass", "Ball Control", "Composure", "Reactions"],
-       "secondary": ["Dribbling", "Agility", "Balance", "Stamina", "Acceleration", "Sprint Speed"],
-       "tertiary": ["Curve", "Interceptions"],
-       "skip": ["Heading Acc.", "Slide Tackle"],
-       "body": [175, 65], "accelerate": null, "specialization": "Maestro+",
-       "playstyles": ["Tiki Taka", "Inventive", "Incisive Pass", "First Touch", "Technical"]},
-      {"role": "Attacking CM",
-       "primary": ["Short Pass", "Ball Control", "Long Shots", "Composure"],
-       "secondary": ["Vision", "Dribbling", "Shot Power", "Finishing", "Stamina", "Acceleration", "Sprint Speed", "Agility"],
-       "tertiary": ["Curve", "Reactions", "Long Pass"],
-       "skip": ["Heading Acc.", "Slide Tackle"],
-       "body": [178, 70], "accelerate": null, "specialization": "Crasher",
-       "playstyles": ["Tiki Taka", "Finesse Shot", "Power Shot", "Incisive Pass", "First Touch"]}
+      {
+        "role": "Deep playmaker",
+        "source": "dexerto midfielders",
+        "priorities": {
+          "Pace": 4,
+          "Ball Control": 5,
+          "Passing": 5,
+          "Shooting": 0,
+          "Defending": 1,
+          "Physical": 1
+        },
+        "extra": {},
+        "body": [
+          175,
+          65
+        ],
+        "accelerate": null,
+        "specialization": "Maestro+",
+        "playstyles": [
+          "Tiki Taka",
+          "Inventive",
+          "Incisive Pass",
+          "First Touch",
+          "Technical"
+        ]
+      },
+      {
+        "role": "Attacking CM",
+        "priorities": {
+          "Pace": 4,
+          "Ball Control": 5,
+          "Passing": 4,
+          "Shooting": 4,
+          "Defending": 0,
+          "Physical": 1
+        },
+        "extra": {},
+        "body": [
+          178,
+          70
+        ],
+        "accelerate": null,
+        "specialization": "Crasher",
+        "playstyles": [
+          "Tiki Taka",
+          "Finesse Shot",
+          "Power Shot",
+          "Incisive Pass",
+          "First Touch"
+        ]
+      }
     ],
     "Creator": [
-      {"role": "Playmaker", "source": "proclubshq CM builds (Kroos, De Bruyne, Modrić)",
-       "primary": ["Vision", "Curve", "Short Pass", "Long Pass"],
-       "secondary": ["Ball Control", "Composure", "Reactions", "Dribbling", "Crossing", "Acceleration", "Agility"],
-       "tertiary": ["Stamina"],
-       "skip": ["Finishing", "Long Shots", "Heading Acc.", "Slide Tackle"],
-       "body": [178, 70], "accelerate": "Explosive", "specialization": "Creator+",
-       "playstyles": ["First Touch", "Tiki Taka", "Long Ball Pass", "Pinged Pass"]},
-      {"role": "Attacking CAM", "source": "dexerto midfielders",
-       "primary": ["Vision", "Short Pass", "Ball Control", "Dribbling", "Composure"],
-       "secondary": ["Reactions", "Agility", "Balance", "Acceleration", "Sprint Speed", "Stamina", "Curve", "Long Pass"],
-       "tertiary": ["Finishing", "Shot Power"],
-       "skip": ["Heading Acc.", "Slide Tackle"],
-       "body": [178, 74], "accelerate": null, "specialization": "Creator+",
-       "playstyles": ["Rapid", "Trickster", "Pinged Pass", "Tiki Taka", "First Touch"]},
-      {"role": "Wide creator",
-       "primary": ["Crossing", "Curve", "Acceleration", "Sprint Speed"],
-       "secondary": ["Dribbling", "Ball Control", "Vision", "Agility", "Short Pass", "Composure"],
-       "tertiary": ["Long Pass", "Stamina"],
-       "skip": ["Heading Acc.", "Slide Tackle"],
-       "body": [175, 65], "accelerate": "Explosive", "specialization": "Creator+",
-       "playstyles": ["Rapid", "Technical", "Trickster", "First Touch", "Tiki Taka"]}
+      {
+        "role": "Playmaker",
+        "source": "proclubshq CM builds (Kroos, De Bruyne, Modrić)",
+        "priorities": {
+          "Pace": 4,
+          "Ball Control": 5,
+          "Passing": 5,
+          "Shooting": 0,
+          "Defending": 0,
+          "Physical": 0
+        },
+        "extra": {
+          "Curve": 89,
+          "Crossing": 85
+        },
+        "body": [
+          178,
+          70
+        ],
+        "accelerate": "Explosive",
+        "specialization": "Creator+",
+        "playstyles": [
+          "First Touch",
+          "Tiki Taka",
+          "Long Ball Pass",
+          "Pinged Pass"
+        ]
+      },
+      {
+        "role": "Attacking CAM",
+        "source": "dexerto midfielders",
+        "priorities": {
+          "Pace": 4,
+          "Ball Control": 5,
+          "Passing": 5,
+          "Shooting": 2,
+          "Defending": 0,
+          "Physical": 0
+        },
+        "extra": {},
+        "body": [
+          178,
+          74
+        ],
+        "accelerate": null,
+        "specialization": "Creator+",
+        "playstyles": [
+          "Rapid",
+          "Trickster",
+          "Pinged Pass",
+          "Tiki Taka",
+          "First Touch"
+        ]
+      },
+      {
+        "role": "Wide creator",
+        "priorities": {
+          "Pace": 5,
+          "Ball Control": 4,
+          "Passing": 5,
+          "Shooting": 1,
+          "Defending": 0,
+          "Physical": 0
+        },
+        "extra": {
+          "Crossing": 90,
+          "Curve": 89
+        },
+        "body": [
+          175,
+          65
+        ],
+        "accelerate": "Explosive",
+        "specialization": "Creator+",
+        "playstyles": [
+          "Rapid",
+          "Technical",
+          "Trickster",
+          "First Touch",
+          "Tiki Taka"
+        ]
+      }
     ],
     "Spark": [
-      {"role": "Speed winger", "source": "proclubshq height/weight data; realsport101 winger",
-       "primary": ["Acceleration", "Sprint Speed", "Dribbling", "Agility"],
-       "secondary": ["Ball Control", "Balance", "Crossing", "Finishing", "Composure", "Reactions"],
-       "tertiary": ["Shot Power", "Curve", "Short Pass"],
-       "skip": ["Heading Acc.", "Slide Tackle", "Stand Tackle"],
-       "body": [175, 60], "accelerate": "Explosive", "specialization": "Spark+",
-       "playstyles": ["Technical", "First Touch", "Finesse Shot", "Quick Step"]},
-      {"role": "Inside forward",
-       "primary": ["Acceleration", "Sprint Speed", "Finishing", "Dribbling"],
-       "secondary": ["Composure", "Shot Power", "Ball Control", "Agility", "Reactions", "Curve"],
-       "tertiary": ["Balance", "Long Shots"],
-       "skip": ["Heading Acc.", "Slide Tackle", "Stand Tackle"],
-       "body": [175, 65], "accelerate": "Explosive", "specialization": "Ace",
-       "playstyles": ["Finesse Shot", "Low Driven Shot", "Technical", "First Touch"]}
+      {
+        "role": "Speed winger",
+        "source": "proclubshq height/weight data; realsport101 winger",
+        "priorities": {
+          "Pace": 5,
+          "Ball Control": 5,
+          "Passing": 3,
+          "Shooting": 3,
+          "Defending": 0,
+          "Physical": 0
+        },
+        "extra": {
+          "Crossing": 85
+        },
+        "body": [
+          175,
+          60
+        ],
+        "accelerate": "Explosive",
+        "specialization": "Spark+",
+        "playstyles": [
+          "Technical",
+          "First Touch",
+          "Finesse Shot",
+          "Quick Step"
+        ]
+      },
+      {
+        "role": "Inside forward",
+        "priorities": {
+          "Pace": 5,
+          "Ball Control": 5,
+          "Passing": 2,
+          "Shooting": 4,
+          "Defending": 0,
+          "Physical": 0
+        },
+        "extra": {},
+        "body": [
+          175,
+          65
+        ],
+        "accelerate": "Explosive",
+        "specialization": "Ace",
+        "playstyles": [
+          "Finesse Shot",
+          "Low Driven Shot",
+          "Technical",
+          "First Touch"
+        ]
+      }
     ],
     "Magician": [
-      {"role": "Dribbling winger", "source": "realsport101 winger",
-       "primary": ["Agility", "Dribbling", "Ball Control", "Sprint Speed", "Acceleration"],
-       "secondary": ["Finishing", "Shot Power", "Composure", "Balance", "Reactions", "Curve", "Short Pass", "Vision"],
-       "tertiary": ["Stamina"],
-       "skip": ["Heading Acc.", "Slide Tackle", "Stand Tackle", "Interceptions"],
-       "body": [173, 70], "accelerate": "Explosive", "specialization": "Magician+",
-       "playstyles": ["Rapid", "First Touch", "Trickster", "Incisive Pass"]},
-      {"role": "Shooting forward", "source": "proclubshq Harry Kane build",
-       "primary": ["Finishing", "Shot Power", "Composure", "Long Shots"],
-       "secondary": ["Long Pass", "Ball Control", "Acceleration", "Sprint Speed", "Reactions", "Dribbling"],
-       "tertiary": ["Short Pass", "Vision", "Agility"],
-       "skip": ["Heading Acc.", "Slide Tackle", "Stand Tackle", "Interceptions"],
-       "body": [188, 80], "accelerate": null, "specialization": "HotShot",
-       "playstyles": ["Quick Step", "Incisive Pass", "First Touch", "Rapid"]}
+      {
+        "role": "Dribbling winger",
+        "source": "realsport101 winger",
+        "priorities": {
+          "Pace": 5,
+          "Ball Control": 5,
+          "Passing": 3,
+          "Shooting": 3,
+          "Defending": 0,
+          "Physical": 0
+        },
+        "extra": {},
+        "body": [
+          173,
+          70
+        ],
+        "accelerate": "Explosive",
+        "specialization": "Magician+",
+        "playstyles": [
+          "Rapid",
+          "First Touch",
+          "Trickster",
+          "Incisive Pass"
+        ]
+      },
+      {
+        "role": "Shooting forward",
+        "source": "proclubshq Harry Kane build",
+        "priorities": {
+          "Pace": 4,
+          "Ball Control": 5,
+          "Passing": 3,
+          "Shooting": 5,
+          "Defending": 0,
+          "Physical": 1
+        },
+        "extra": {},
+        "body": [
+          188,
+          80
+        ],
+        "accelerate": null,
+        "specialization": "HotShot",
+        "playstyles": [
+          "Quick Step",
+          "Incisive Pass",
+          "First Touch",
+          "Rapid"
+        ]
+      }
     ],
     "Finisher": [
-      {"role": "Quick striker", "source": "realsport101 striker; proclubshq height/weight data",
-       "primary": ["Finishing", "Acceleration", "Sprint Speed", "Composure"],
-       "secondary": ["Shot Power", "Ball Control", "Dribbling", "Reactions", "Short Pass", "Vision", "Curve"],
-       "tertiary": ["Agility", "Jumping"],
-       "skip": ["Heading Acc.", "Slide Tackle", "Stand Tackle", "Interceptions"],
-       "body": [180, 70], "accelerate": null, "specialization": "Finisher+",
-       "playstyles": ["Quick Step", "Rapid", "Finesse Shot", "Chip Shot"]},
-      {"role": "Complete forward",
-       "primary": ["Finishing", "Shot Power", "Composure", "Ball Control"],
-       "secondary": ["Short Pass", "Vision", "Long Shots", "Acceleration", "Sprint Speed", "Reactions", "Dribbling", "Strength"],
-       "tertiary": ["Curve", "Agility"],
-       "skip": ["Slide Tackle", "Stand Tackle", "Interceptions"],
-       "body": [185, 80], "accelerate": null, "specialization": null,
-       "playstyles": ["Power Shot", "Finesse Shot", "Tiki Taka", "Press Proven"]}
+      {
+        "role": "Quick striker",
+        "source": "realsport101 striker; proclubshq height/weight data",
+        "priorities": {
+          "Pace": 5,
+          "Ball Control": 5,
+          "Passing": 2,
+          "Shooting": 5,
+          "Defending": 0,
+          "Physical": 1
+        },
+        "extra": {},
+        "body": [
+          180,
+          70
+        ],
+        "accelerate": null,
+        "specialization": "Finisher+",
+        "playstyles": [
+          "Quick Step",
+          "Rapid",
+          "Finesse Shot",
+          "Chip Shot"
+        ]
+      },
+      {
+        "role": "Complete forward",
+        "priorities": {
+          "Pace": 4,
+          "Ball Control": 5,
+          "Passing": 3,
+          "Shooting": 5,
+          "Defending": 0,
+          "Physical": 3
+        },
+        "extra": {},
+        "body": [
+          185,
+          80
+        ],
+        "accelerate": null,
+        "specialization": null,
+        "playstyles": [
+          "Power Shot",
+          "Finesse Shot",
+          "Tiki Taka",
+          "Press Proven"
+        ]
+      }
     ],
     "Target": [
-      {"role": "Target man", "source": "realsport101 striker; proclubshq height/weight data",
-       "primary": ["Heading Acc.", "Jumping", "Strength", "Finishing"],
-       "secondary": ["Shot Power", "Composure", "Reactions", "Sprint Speed", "Acceleration", "Aggression"],
-       "tertiary": ["Ball Control", "Balance"],
-       "skip": ["Slide Tackle", "Stand Tackle", "Interceptions", "Crossing"],
-       "body": [195, 86], "accelerate": "Lengthy", "specialization": "Target+",
-       "playstyles": ["Aerial Fortress", "Power Shot", "Low Driven Shot", "Press Proven"]},
-      {"role": "Power forward",
-       "primary": ["Finishing", "Shot Power", "Strength", "Sprint Speed"],
-       "secondary": ["Acceleration", "Composure", "Reactions", "Heading Acc.", "Ball Control", "Long Shots"],
-       "tertiary": ["Jumping", "Aggression"],
-       "skip": ["Slide Tackle", "Stand Tackle", "Interceptions", "Crossing"],
-       "body": [190, 86], "accelerate": "Lengthy", "specialization": null,
-       "playstyles": ["Power Shot", "Low Driven Shot", "Rapid", "Quick Step"]}
+      {
+        "role": "Target man",
+        "source": "realsport101 striker; proclubshq height/weight data",
+        "priorities": {
+          "Pace": 3,
+          "Ball Control": 4,
+          "Passing": 1,
+          "Shooting": 5,
+          "Defending": 0,
+          "Physical": 5
+        },
+        "extra": {
+          "Heading Acc.": 92,
+          "Jumping": 90
+        },
+        "body": [
+          195,
+          86
+        ],
+        "accelerate": "Lengthy",
+        "specialization": "Target+",
+        "playstyles": [
+          "Aerial Fortress",
+          "Power Shot",
+          "Low Driven Shot",
+          "Press Proven"
+        ]
+      },
+      {
+        "role": "Power forward",
+        "priorities": {
+          "Pace": 4,
+          "Ball Control": 4,
+          "Passing": 2,
+          "Shooting": 5,
+          "Defending": 0,
+          "Physical": 5
+        },
+        "extra": {
+          "Heading Acc.": 85
+        },
+        "body": [
+          190,
+          86
+        ],
+        "accelerate": "Lengthy",
+        "specialization": null,
+        "playstyles": [
+          "Power Shot",
+          "Low Driven Shot",
+          "Rapid",
+          "Quick Step"
+        ]
+      }
     ]
+  },
+  "light": {
+    "weight_factor": 0.25,
+    "full_value_to_max": 80
   }
 }

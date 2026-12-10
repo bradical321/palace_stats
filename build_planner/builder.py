@@ -332,13 +332,13 @@ def evaluate(rules: Rules, profile: Profile, build: Build, cap_bonuses: bool = F
 
 # --- Optimizer -----------------------------------------------------------------
 
-def _point_value(final_value: int) -> float:
-    """Each extra point is worth less once a stat is high. The steps sit where
-    AP prices jump (90 and 93), which is why published builds park most stats
-    at 89 and a few at 92."""
-    if final_value <= 89:
+def _point_value(final_value: int, full_to: int = 89) -> float:
+    """Each extra point is worth less once a stat passes full_to. Default 89
+    because AP prices jump at 90 and 93, which is why published builds park
+    most stats at 89 and a few at 92."""
+    if final_value <= full_to:
         return 1.0
-    if final_value <= 92:
+    if final_value <= max(full_to, 92):
         return 0.6
     return 0.25
 
@@ -367,6 +367,8 @@ class OptimizeRequest:
     final_targets: dict[str, int] = field(default_factory=dict)  # e.g. {"Sprint Speed": 90} on final value
     weights: dict[str, float] | None = None                    # priorities for leftover AP
     accelerate: str | None = None                              # "Explosive" / "Lengthy" / None
+    full_value_to: dict[str, int] = field(default_factory=dict)  # per attr; see _point_value
+    spare_ceiling: dict[str, int] = field(default_factory=dict)  # spare AP never takes these past this final value
 
 
 @dataclass
@@ -473,6 +475,8 @@ def optimize(rules: Rules, profile: Profile, req: OptimizeRequest) -> OptimizeRe
         cur = a.start + base.get(n, 0)
         # Points past 99 final are wasted, so stop there.
         top = min(a.cap, MAX_VALUE - bonus_total.get(n, 0))
+        if n in req.spare_ceiling:
+            top = min(top, req.spare_ceiling[n] - bonus_total.get(n, 0))
         new = dp.copy()
         pick = np.zeros(left + 1, dtype=np.int16)
         cost, value = 0, 0.0
@@ -480,7 +484,7 @@ def optimize(rules: Rules, profile: Profile, req: OptimizeRequest) -> OptimizeRe
             cost += point_cost(cur + k, a.tier)
             if cost > left:
                 break
-            value += w * _point_value(cur + k + bonus_total.get(n, 0))
+            value += w * _point_value(cur + k + bonus_total.get(n, 0), req.full_value_to.get(n, 89))
             cand = np.full(left + 1, NEG)
             cand[cost:] = dp[:left + 1 - cost] + value
             better = cand > new
@@ -508,7 +512,11 @@ def optimize(rules: Rules, profile: Profile, req: OptimizeRequest) -> OptimizeRe
                           f"Targets cost {required} AP; {res.ap_budget - res.ap_spent} AP left unspent")
 
 
-# --- Roles ("Defensive full-back Marauder", "Speed winger Spark", ...) ---------------
+# --- Priorities + role presets ----------------------------------------------------
+#
+# The optimizer is driven by priority sliders (Pace, Dribbling, Passing, ...),
+# each Off..Max. Roles are just presets for those sliders plus a suggested body,
+# AcceleRATE, Specialization and PlayStyle pool.
 
 ROLE_DEFAULT = "role"  # use the role's own suggestion for body / AcceleRATE / Specialization
 
@@ -517,6 +525,15 @@ def load_roles() -> dict:
     import json
     with open(os.path.join(DATA_DIR, "roles.json")) as f:
         return json.load(f)
+
+
+def categories(roles: dict) -> dict[str, list[str]]:
+    """Slider name -> every stat it covers (key, core, then light)."""
+    return {c: list(v["key"]) + v["core"] + v["light"] for c, v in roles["categories"].items()}
+
+
+def level_names(roles: dict) -> list[str]:
+    return [l["name"] for l in roles["levels"]]
 
 
 def role_names(roles: dict, archetype: str) -> list[str]:
@@ -528,29 +545,6 @@ def get_role(roles: dict, archetype: str, role: str) -> dict:
         if r["role"] == role:
             return r
     raise KeyError(f"{archetype} has no role {role!r}")
-
-
-def _tier_of(roles: dict, role: dict, attr: str) -> str:
-    for t in ("primary", "secondary", "tertiary", "skip"):
-        if attr in role.get(t, []):
-            return t
-    return "skip" if attr in roles["global"]["skip"] else "other"
-
-
-def role_weights(rules: Rules, roles: dict, archetype: str, role: str) -> dict[str, float]:
-    r = get_role(roles, archetype, role)
-    return {a: roles["tiers"][_tier_of(roles, r, a)]["weight"] for a in rules.archetypes[archetype].attrs}
-
-
-def role_floors(roles: dict, archetype: str, role: str) -> dict[str, int]:
-    """Minimum FINAL values: the global ones plus the role's primary/secondary tiers."""
-    r = get_role(roles, archetype, role)
-    floors = dict(roles["global"]["floors"])
-    for t in ("primary", "secondary"):
-        f = roles["tiers"][t]["floor"]
-        for a in r.get(t, []):
-            floors[a] = max(floors.get(a, 0), f)
-    return floors
 
 
 def role_body(rules: Rules, roles: dict, archetype: str, role: str) -> tuple[int, int]:
@@ -568,9 +562,48 @@ def reachable_playstyles(rules: Rules, archetype: str, pool: list[str]) -> list[
             and all(v <= arch.attrs[a].cap for a, v in rules.playstyles[p].items())]
 
 
+def priority_settings(roles: dict, priorities: dict[str, int], extra: dict[str, int] | None = None):
+    """Slider positions -> (floors, weights, full_value_to, tags) per attribute.
+
+    key stats: the ones people push hard; at Max their minimum is the stat's own
+    target (pace 97, Agility 93, ...). core stats get the level's minimum. light
+    stats only get spare AP, at reduced weight and never valued past ~84.
+    extra = single-stat minimums on top (role targets), even if the slider is Off.
+    tags[attr] = (slider level, "key" | "core" | "light" | "extra") for easing order.
+    """
+    floors, weights, full_to, tags = {}, {}, {}, {}
+    light_cfg = roles.get("light", {"weight_factor": 0.5, "full_value_to_max": 84})
+    for cat, g in roles["categories"].items():
+        lv = int(priorities.get(cat, 0))
+        L = roles["levels"][lv]
+        for a, target in g["key"].items():
+            weights[a] = L["key_weight"]
+            kf = target if L["key_floor"] == "stat" else L["key_floor"]
+            if kf is not None:
+                floors[a] = kf
+            kfull = min(99, target + 2) if L["key_full_value_to"] == "stat" else L["key_full_value_to"]
+            full_to[a] = kfull
+            tags[a] = (lv, "key")
+        for a in g["core"]:
+            weights[a] = L["weight"]
+            full_to[a] = L["full_value_to"]
+            if L["floor"] is not None:
+                floors[a] = L["floor"]
+            tags[a] = (lv, "core")
+        for a in g["light"]:
+            weights[a] = L["weight"] * light_cfg["weight_factor"]
+            full_to[a] = min(L["full_value_to"] - 10, light_cfg["full_value_to_max"])
+            tags[a] = (lv, "light")
+    for a, v in (extra or {}).items():
+        floors[a] = max(floors.get(a, 0), v)
+        weights[a] = max(weights.get(a, 0), 0.8)
+        full_to[a] = max(full_to.get(a, 0), v)
+        tags[a] = (max(tags.get(a, (0,))[0], 4), "extra")
+    return floors, weights, full_to, tags
+
+
 @dataclass
-class RoleBuild:
-    role: str
+class PlanResult:
     outcome: OptimizeResult
     height: int
     weight: int
@@ -579,65 +612,86 @@ class RoleBuild:
     floors: dict[str, int]
     playstyles: list[str]
     relaxed: list[str]  # what was eased to make it fit
+    spikes: list[str] = field(default_factory=list)  # 'surprise me' stats pushed to an extreme
 
 
-def optimize_role(rules: Rules, profile: Profile, roles: dict, archetype: str, role: str,
-                  height: int | None = None, weight: int | None = None, *,
-                  playstyles: list[str] | None = None,
-                  specialization: str | None = ROLE_DEFAULT, accelerate: str | None = ROLE_DEFAULT,
-                  seed: int | None = None, spread: float = 0.35) -> RoleBuild:
-    """Plan a level-70 build for a role. Height/weight None = the role's suggested body.
-    With a seed, the role's priorities, minimums and PlayStyle picks are shuffled a
-    little ('surprise me'), so each run is a different build that still fits the role."""
+def optimize_priorities(rules: Rules, profile: Profile, roles: dict, archetype: str,
+                        priorities: dict[str, int], height: int, weight: int, *,
+                        extra: dict[str, int] | None = None,
+                        playstyles: list[str] | None = None, playstyle_pool: list[str] | None = None,
+                        specialization: str | None = None, accelerate: str | None = None,
+                        seed: int | None = None, spread: float = 0.3) -> PlanResult:
+    """Plan a level-70 build from priority sliders.
+
+    Off = no points in that group (unless a chosen PlayStyle/Specialization needs
+    one). Higher levels set a minimum final value for every stat in the group and
+    a bigger share of spare AP. With a seed, it varies the build within those
+    settings: different stats inside each group get the spare AP, minimums move
+    by a point or two (never below the level's), and PlayStyles are picked at
+    random from ones the settings support.
+    """
     arch = rules.archetypes[archetype]
-    r = get_role(roles, archetype, role)
     rng = random.Random(seed)
-    if height is None or weight is None:
-        height, weight = role_body(rules, roles, archetype, role)
-    if specialization == ROLE_DEFAULT:
-        specialization = r.get("specialization")
+    floors, weights, full_to, tags = priority_settings(roles, priorities, extra)
+    level_of = {a: t[0] for a, t in tags.items()}
     if specialization and specialization not in arch.specializations:
         specialization = None
-    if accelerate == ROLE_DEFAULT:
-        accelerate = r.get("accelerate")
 
-    weights = role_weights(rules, roles, archetype, role)
-    floors = role_floors(roles, archetype, role)
-    primary = set(r.get("primary", []))
-    owned = set(arch.signatures) | set(profile.facilities.playstyles)
+    mastery = mastery_bonus(rules, profile.archetype_levels)
+    body = body_shift(arch, height, weight)
+    def reach(a):
+        return min(MAX_VALUE, arch.attrs[a].cap + body.get(a, 0) + mastery.get(a, 0)
+                   + profile.facilities.attributes.get(a, 0))
 
+    spikes: list[str] = []
     if seed is not None:
-        weights = {a: w * math.exp(rng.gauss(0, spread)) for a, w in weights.items()}
-        floors = {a: v + rng.randint(-3, 2) for a, v in floors.items()}
+        weights = {a: (w * math.exp(rng.gauss(0, spread)) if w > 0 else 0.0) for a, w in weights.items()}
+        floors = {a: v + rng.randint(-1, 2) for a, v in floors.items()}
+        # Push one or two stats from the high-priority groups to an extreme.
+        cands = [a for a, (lv, kind) in tags.items() if lv >= 4 and kind in ("key", "core") and a in arch.attrs]
+        for a in rng.sample(cands, k=min(len(cands), rng.choice([1, 2]))):
+            top = reach(a)
+            floors[a] = max(floors.get(a, 0), top - rng.randint(0, 2))
+            weights[a] = max(weights.get(a, 0), 1.6)
+            full_to[a] = 99
+            spikes.append(a)
 
+    owned = set(arch.signatures) | set(profile.facilities.playstyles)
     if playstyles is None:
-        pool = [p for p in reachable_playstyles(rules, archetype, r["playstyles"]) if p not in owned]
+        # Only PlayStyles whose stats the sliders actually care about (Medium or higher).
+        pool = playstyle_pool if playstyle_pool is not None else list(rules.playstyles)
+        # Light stats (Jumping, Heading, ...) don't count: a Medium Physical slider
+        # shouldn't quietly buy Jumping 80 for Precision Header.
+        def supported(a):
+            lv, kind = tags.get(a, (0, "none"))
+            return lv >= 2 and kind != "light"
+        pool = [p for p in reachable_playstyles(rules, archetype, pool) if p not in owned
+                and all(supported(a) for a in rules.playstyles[p])]
         if seed is not None:
             rng.shuffle(pool)
         playstyles = pool[:slots_for_level(MAX_LEVEL)]
 
-    # A final value can't exceed cap + bonuses.
-    mastery = mastery_bonus(rules, profile.archetype_levels)
-    body = body_shift(arch, height, weight)
-    def reach(a):
-        return arch.attrs[a].cap + body.get(a, 0) + mastery.get(a, 0) + profile.facilities.attributes.get(a, 0)
-    floors = {a: min(v, reach(a), MAX_VALUE) for a, v in floors.items() if a in arch.attrs}
+    floors = {a: min(v, reach(a)) for a, v in floors.items() if a in arch.attrs}
 
-    # If it doesn't fit, ease off in this order.
-    steps = (["secondary minimums -2"] * 3 + ["primary minimums -2"] * 2
-             + ["no AcceleRATE target", "no Specialization"])
+    # Easing order when it doesn't fit: core minimums from the lowest slider up,
+    # then key minimums the same way, and only then the Max targets (pace 97 etc).
+    steps = ([("core", lv) for lv in (2, 3, 4, 5) for _ in range(2)]
+             + [("key", lv) for lv in (2, 3, 4) for _ in range(2)]
+             + [("key", 5)] * 4 + [("acc", None), ("spec", None)])
     relaxed: list[str] = []
     ps = list(playstyles)
+    names = level_names(roles)
     while True:
         req = OptimizeRequest(archetype, height, weight, playstyles=ps, specialization=specialization,
-                              final_targets=floors, weights=weights, accelerate=accelerate)
+                              final_targets=floors, weights=weights, accelerate=accelerate,
+                              full_value_to=full_to,
+                              spare_ceiling={a: full_to[a] for a, t in tags.items() if t[1] == "light"})
         out = optimize(rules, profile, req)
         if out.feasible:
             break
-        # Impossible (not just expensive) targets go first, without touching the minimums.
         step = None
-        if "short" not in out.message:
-            if accelerate and (f"{accelerate} needs" in out.message):
+        if "short" not in out.message:  # impossible, not just expensive: drop the culprit
+            if accelerate and f"{accelerate} needs" in out.message:
                 accelerate, step = None, f"no AcceleRATE target ({accelerate} can't work here)"
             elif specialization and specialization in out.message:
                 specialization, step = None, f"no Specialization ({specialization} out of reach)"
@@ -645,26 +699,52 @@ def optimize_role(rules: Rules, profile: Profile, roles: dict, archetype: str, r
                 bad = next(p for p in ps if p in out.message)
                 ps.remove(bad)
                 step = f"dropped {bad} (out of reach)"
-            elif "slots" in out.message and ps:
-                step = f"dropped {ps.pop()}"
-            if step:
-                relaxed.append(step)
-                continue
-        while steps and step is None:
-            cand = steps.pop(0)
-            if cand.startswith("secondary") and any(a not in primary for a in floors):
-                floors = {a: (v if a in primary else v - 2) for a, v in floors.items()}
-                step = cand
-            elif cand.startswith("primary") and any(a in primary for a in floors):
-                floors = {a: (v - 2 if a in primary else v) for a, v in floors.items()}
-                step = cand
-            elif cand == "no AcceleRATE target" and accelerate:
-                accelerate, step = None, cand
-            elif cand == "no Specialization" and specialization:
-                specialization, step = None, cand
+        while step is None and steps:
+            kind, lv = steps.pop(0)
+            if kind in ("core", "key"):
+                hit = [a for a in floors if tags.get(a, (None, None)) == (lv, kind)
+                       or (kind == "core" and tags.get(a, (None, None))[0] == lv and tags[a][1] == "extra")]
+                if hit:
+                    floors = {a: (v - 2 if a in hit else v) for a, v in floors.items()}
+                    step = f"{names[lv]} {'top stats' if kind == 'key' else 'minimums'} -2"
+            elif kind == "acc" and accelerate:
+                accelerate, step = None, "no AcceleRATE target"
+            elif kind == "spec" and specialization:
+                specialization, step = None, "no Specialization"
         if step is None:
             if not ps:
                 break
             step = f"dropped {ps.pop()}"
         relaxed.append(step)
-    return RoleBuild(role, out, height, weight, accelerate, specialization, floors, ps, relaxed)
+    return PlanResult(out, height, weight, accelerate, specialization, floors, ps, relaxed, spikes)
+
+
+def summarize_relaxed(relaxed: list[str]) -> str:
+    """['Medium minimums -2', 'Medium minimums -2', 'no Specialization'] -> 'Medium minimums -4, no Specialization'."""
+    import re
+    totals: dict[str, int] = {}
+    other: list[str] = []
+    for r in relaxed:
+        m = re.fullmatch(r"(.+) -(\d+)", r)
+        if m:
+            totals[m.group(1)] = totals.get(m.group(1), 0) + int(m.group(2))
+        elif r not in other:
+            other.append(r)
+    return ", ".join([f"{k} -{v}" for k, v in totals.items()] + other)
+
+
+def optimize_role(rules: Rules, profile: Profile, roles: dict, archetype: str, role: str,
+                  height: int | None = None, weight: int | None = None, *,
+                  playstyles: list[str] | None = None,
+                  specialization: str | None = ROLE_DEFAULT, accelerate: str | None = ROLE_DEFAULT,
+                  seed: int | None = None) -> PlanResult:
+    """A role preset: its sliders, body, AcceleRATE, Specialization and PlayStyle pool."""
+    r = get_role(roles, archetype, role)
+    if height is None or weight is None:
+        height, weight = role_body(rules, roles, archetype, role)
+    return optimize_priorities(
+        rules, profile, roles, archetype, r["priorities"], height, weight,
+        extra=r.get("extra"), playstyles=playstyles, playstyle_pool=r.get("playstyles"),
+        specialization=r.get("specialization") if specialization == ROLE_DEFAULT else specialization,
+        accelerate=r.get("accelerate") if accelerate == ROLE_DEFAULT else accelerate,
+        seed=seed)

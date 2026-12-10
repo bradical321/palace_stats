@@ -142,59 +142,128 @@ CLUB = B.Profile(archetype_levels={}, facilities=B.load_default_facilities())
 
 
 class Roles(unittest.TestCase):
-    def test_every_archetype_has_roles_with_valid_names(self):
+    CATS = B.categories(ROLES)
+    CORE = {c: list(v["key"]) + v["core"] for c, v in ROLES["categories"].items()}
+
+    def _needed(self, arch, plan):
+        a = R.archetypes[arch]
+        need = {k for p in plan.playstyles for k in R.playstyles[p]}
+        if plan.specialization:
+            need |= set(a.specializations[plan.specialization]["reqs"])
+        return need
+
+    def test_every_role_preset_is_valid(self):
         for arch in R.archetypes:
-            roles = ROLES["archetypes"][arch]
-            self.assertGreaterEqual(len(roles), 2, arch)
-            for r in roles:
-                for t in ("primary", "secondary", "tertiary", "skip"):
-                    for k in r.get(t, []):
-                        self.assertIn(k, R.attribute_order, (arch, r["role"], k))
-                if r.get("specialization"):
-                    self.assertIn(r["specialization"], R.archetypes[arch].specializations, (arch, r["role"]))
+            for r in ROLES["archetypes"][arch]:
+                self.assertEqual(set(r["priorities"]), set(self.CATS), (arch, r["role"]))
+                for at in r.get("extra", {}):
+                    self.assertIn(at, R.attribute_order, (arch, r["role"], at))
                 for p in r["playstyles"]:
                     self.assertIn(p, R.playstyles, (arch, r["role"], p))
-
-    def test_low_priority_stats_stay_low(self):
-        w = B.role_weights(R, ROLES, "Marauder", "Defensive full-back")
-        self.assertEqual(w["Penalties"], 0)
-        self.assertEqual(w["Att. Position"], 0)
-        self.assertGreater(w["Stand Tackle"], w["Shot Power"])
+                if r.get("specialization"):
+                    self.assertIn(r["specialization"], R.archetypes[arch].specializations, (arch, r["role"]))
+                lo, hi = R.archetypes[arch].height_range
+                self.assertTrue(lo <= r["body"][0] <= hi, (arch, r["role"], "height"))
 
     def test_every_role_plans_a_valid_build(self):
         for arch, a in R.archetypes.items():
             for role in B.role_names(ROLES, arch):
-                rb = B.optimize_role(R, CLUB, ROLES, arch, role)
-                self.assertTrue(rb.outcome.feasible, f"{arch} {role}: {rb.outcome.message}")
-                res = rb.outcome.result
+                plan = B.optimize_role(R, CLUB, ROLES, arch, role)
+                self.assertTrue(plan.outcome.feasible, f"{arch} {role}: {plan.outcome.message}")
+                res = plan.outcome.result
                 self.assertEqual(res.problems, [], f"{arch} {role}")
-                for p in rb.playstyles:
-                    self.assertIn(p, res.owned_playstyles)
-                needed = {k for p in rb.playstyles for k in R.playstyles[p]}
-                if rb.specialization:
-                    needed |= set(a.specializations[rb.specialization]["reqs"])
-                for skip in ROLES["global"]["skip"]:
-                    if skip not in needed:
-                        self.assertEqual(res.build_values[skip], a.attrs[skip].start, f"{arch} {role} bought {skip}")
-                if rb.accelerate:
-                    self.assertEqual(res.accelerate, rb.accelerate, f"{arch} {role}")
-                if rb.specialization:
-                    self.assertTrue(res.specializations[rb.specialization]["met"], f"{arch} {role}")
+                if plan.accelerate:
+                    self.assertEqual(res.accelerate, plan.accelerate, f"{arch} {role}")
+                if plan.specialization:
+                    self.assertTrue(res.specializations[plan.specialization]["met"], f"{arch} {role}")
 
-    def test_surprise_me_varies_and_stays_valid(self):
+    def test_off_means_no_points(self):
+        pr = {c: 3 for c in self.CATS}
+        pr["Defending"] = 0
+        plan = B.optimize_priorities(R, CLUB, ROLES, "Marauder", pr, 178, 75)
+        need = self._needed("Marauder", plan)
+        for at in self.CATS["Defending"]:
+            if at not in need:
+                self.assertEqual(plan.outcome.build.bought.get(at, 0), 0, at)
+        for at in ("Penalties", "FK Acc.", "Att. Position", "Volleys"):  # in no category
+            if at not in need:
+                self.assertEqual(plan.outcome.build.bought.get(at, 0), 0, at)
+
+    def test_max_means_every_stat_87_plus(self):
+        pr = {c: 0 for c in self.CATS}
+        pr.update({"Pace": 5, "Ball Control": 5, "Passing": 3})
+        plan = B.optimize_priorities(R, CLUB, ROLES, "Marauder", pr, 178, 75)
+        self.assertEqual(plan.relaxed, [])
+        f = plan.outcome.result.final_values
+        for at in self.CORE["Pace"] + self.CORE["Ball Control"]:
+            self.assertGreaterEqual(f[at], 87, at)
+        for at in self.CORE["Passing"]:
+            self.assertGreaterEqual(f[at], 80, at)
+
+    def test_extra_targets_apply_even_when_slider_off(self):
+        pr = {c: 3 for c in self.CATS}
+        pr["Physical"] = 0
+        plan = B.optimize_priorities(R, CLUB, ROLES, "Marauder", pr, 178, 75, extra={"Stamina": 88})
+        f = plan.outcome.result.final_values
+        self.assertGreaterEqual(f["Stamina"], 88)
+        self.assertEqual(plan.outcome.build.bought.get("Strength", 0), 0)
+
+    def test_light_stats_have_no_minimum(self):
+        pr = {c: 0 for c in self.CATS}
+        pr["Defending"] = 5
+        plan = B.optimize_priorities(R, CLUB, ROLES, "Marauder", pr, 178, 75)
+        self.assertNotIn("Heading Acc.", plan.floors)
+        self.assertNotIn("Slide Tackle", plan.floors)
+
+    def test_max_pace_goes_as_high_as_it_can(self):
+        pr = {c: 0 for c in self.CATS}
+        pr["Pace"] = 5
+        plan = B.optimize_priorities(R, CLUB, ROLES, "Spark", pr, 170, 60)
+        f = plan.outcome.result.final_values
+        self.assertGreaterEqual(f["Acceleration"], 97)
+        self.assertGreaterEqual(f["Sprint Speed"], 95)  # Spark caps Sprint at 95 (+ boosts)
+
+    def test_max_is_not_flat(self):
+        pr = {c: 2 for c in self.CATS}
+        pr["Ball Control"] = 5
+        plan = B.optimize_priorities(R, CLUB, ROLES, "Spark", pr, 175, 65)
+        f = plan.outcome.result.final_values
+        self.assertGreaterEqual(min(f["Agility"], f["Reactions"]), 93)
+        self.assertLess(min(f["Balance"], f["Composure"]), min(f["Agility"], f["Reactions"]))
+
+    def test_surprise_spikes_a_stat(self):
+        pr = dict(B.get_role(ROLES, "Spark", "Speed winger")["priorities"])
+        tops = []
+        for seed in range(6):
+            plan = B.optimize_priorities(R, CLUB, ROLES, "Spark", pr, 175, 60, seed=seed)
+            self.assertTrue(plan.spikes)
+            tops.append(max(plan.outcome.result.final_values[a] for a in plan.spikes))
+        self.assertGreaterEqual(max(tops), 95)
+
+    def test_surprise_stays_within_settings(self):
+        pr = dict(B.get_role(ROLES, "Marauder", "Box-to-box mid")["priorities"])
+        pr["Shooting"] = 0
+        base = B.optimize_priorities(R, CLUB, ROLES, "Marauder", pr, 180, 75)
         seen = set()
         for seed in range(6):
-            rb = B.optimize_role(R, CLUB, ROLES, "Marauder", "Box-to-box mid", seed=seed)
-            self.assertTrue(rb.outcome.feasible, rb.outcome.message)
-            seen.add(tuple(sorted(rb.outcome.build.bought.items())))
+            plan = B.optimize_priorities(R, CLUB, ROLES, "Marauder", pr, 180, 75, seed=seed)
+            self.assertTrue(plan.outcome.feasible, plan.outcome.message)
+            f = plan.outcome.result.final_values
+            need = self._needed("Marauder", plan)
+            for at, v in base.floors.items():
+                if not plan.relaxed:
+                    self.assertGreaterEqual(f[at], v - 1, (seed, at))
+            for at in self.CATS["Shooting"]:
+                if at not in need:
+                    self.assertEqual(plan.outcome.build.bought.get(at, 0), 0, (seed, at))
+            seen.add(tuple(sorted(plan.outcome.build.bought.items())))
         self.assertGreater(len(seen), 3)
 
-
     def test_impossible_accelerate_dropped_without_easing_minimums(self):
-        rb = B.optimize_role(R, CLUB, ROLES, "Spark", "Speed winger", 175, 70, accelerate="Lengthy")
-        self.assertTrue(rb.outcome.feasible)
-        self.assertEqual(len(rb.relaxed), 1, rb.relaxed)
-        self.assertIn("Lengthy", rb.relaxed[0])
+        plan = B.optimize_role(R, CLUB, ROLES, "Spark", "Speed winger", 175, 70, accelerate="Lengthy")
+        self.assertTrue(plan.outcome.feasible)
+        self.assertEqual(len(plan.relaxed), 1, plan.relaxed)
+        self.assertIn("Lengthy", plan.relaxed[0])
 
 
 if __name__ == "__main__":

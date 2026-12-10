@@ -43,10 +43,17 @@ def _club_facilities(_v: int):
 CLUB_FAC = _club_facilities(ss["fac_ver"])
 
 
+MASTERY_BRACKETS = {0: "Under 10", 10: "10–29", 30: "30–54", 55: "55+"}
+
+
+def _bracket(level: int) -> int:
+    return max(b for b in MASTERY_BRACKETS if int(level) >= b)
+
+
 def _apply_profile(prof: dict):
     """Push a loaded profile into the setup widgets (must run before they draw)."""
     for a in ARCHS:
-        ss[f"lvl_{a}"] = int(prof["archetype_levels"].get(a, 0))
+        ss[f"lvl_{a}"] = _bracket(prof["archetype_levels"].get(a, 0))
     off = set(prof.get("facilities_off", []))
     for n in CLUB_FAC.attributes:
         ss[f"fac_{n}"] = n not in off
@@ -56,7 +63,7 @@ def _apply_profile(prof: dict):
 
 def _apply_build(bd: dict):
     a = bd["archetype"]
-    ss["arch"], ss["level"] = a, int(bd["level"])
+    ss["arch"], ss["level"], ss["last_arch"] = a, int(bd["level"]), a
     ss[f"h_{a}"], ss[f"w_{a}"] = int(bd["height"]), int(bd["weight"])
     ss["bought"][a] = {k: int(v) for k, v in bd["bought"].items()}
     ss["equipped"][a] = list(bd.get("playstyles", []))
@@ -79,6 +86,29 @@ if ss["email"] is None and (qp := st.query_params.get("profile")):
         ss["email"], ss["profile"] = P.normalize_email(qp), prof
         _apply_profile(prof)
 
+def signin_form(form_key: str):
+    with st.form(form_key, border=False):
+        email_in = st.text_input("Email", placeholder="you@example.com", key=f"{form_key}_email")
+        pin_in = st.text_input("PIN (only if you set one)", type="password", max_chars=8, key=f"{form_key}_pin")
+        if st.form_submit_button("Load or create profile", width="stretch"):
+            em = P.normalize_email(email_in)
+            if "@" not in em:
+                st.error("Enter an email.")
+                return
+            prof = P.load_profile(STORAGE, em)
+            if prof and not P.check_pin(prof, pin_in):
+                st.error("Wrong PIN for that profile.")
+                return
+            new_profile = prof is None
+            ss["email"], ss["profile"] = em, prof or P.empty_profile()
+            st.query_params["profile"] = em
+            if not new_profile:
+                ss["pending_profile"] = prof
+            ss["note"] = ("ok", f"New profile for {em}. Set your archetype levels and press Save setup."
+                          if new_profile else f"Loaded {em}.")
+            st.rerun()
+
+
 # --- Sidebar: profile + setup ----------------------------------------------------------
 with st.sidebar:
     st.header("Profile")
@@ -89,37 +119,21 @@ with st.sidebar:
             st.query_params.clear()
             st.rerun()
     else:
-        with st.form("signin", border=False):
-            email_in = st.text_input("Email", placeholder="you@example.com")
-            pin_in = st.text_input("PIN (only if you set one)", type="password", max_chars=8)
-            if st.form_submit_button("Load or create profile", width="stretch"):
-                em = P.normalize_email(email_in)
-                if "@" not in em:
-                    st.error("Enter an email.")
-                else:
-                    prof = P.load_profile(STORAGE, em)
-                    if prof and not P.check_pin(prof, pin_in):
-                        st.error("Wrong PIN for that profile.")
-                    else:
-                        new_profile = prof is None
-                        ss["email"], ss["profile"] = em, prof or P.empty_profile()
-                        st.query_params["profile"] = em
-                        if not new_profile:
-                            ss["pending_profile"] = prof
-                        ss["note"] = ("ok", f"New profile for {em}: set your levels and press Save setup."
-                                      if new_profile else f"Loaded {em}.")
-                        st.rerun()
+        signin_form("signin")
         st.caption("Sign in to save your archetype levels and builds. No password: anyone who "
                    "types your email can see your profile unless you add a PIN.")
 
     st.header("Your setup")
     with st.expander("Archetype levels (masteries)"):
-        st.caption("Each archetype's level gives every build permanent boosts at levels 10, 30 and 55.")
+        st.caption("Each archetype's level gives every build permanent boosts at levels 10, 30 and 55, "
+                   "so only the bracket matters.")
         levels = {}
         for a in ARCHS:
             m1, m2 = RULES.archetypes[a].mastery_attrs
             ss.setdefault(f"lvl_{a}", 0)
-            levels[a] = st.number_input(f"{a} ({m1} / {m2})", 0, B.MAX_LEVEL, key=f"lvl_{a}")
+            levels[a] = st.segmented_control(
+                f"{a} · {m1} / {m2}", list(MASTERY_BRACKETS), format_func=MASTERY_BRACKETS.get,
+                key=f"lvl_{a}", width="stretch") or 0
     with st.expander("Club facilities", expanded=True):
         st.caption("Your club's setup. Untick anything you don't have.")
         fac_attrs = {}
@@ -201,68 +215,141 @@ st.title("Pro Clubs Build Planner")
 st.caption("FC 27 Season 3 · outfield archetypes. PlayStyles and Specializations only count points you buy, not boosts.")
 
 # --- Archetype + body ---------------------------------------------------------------
+CATS = B.categories(ROLES)
+LEVELS = B.level_names(ROLES)
+
+
+def ft_in(cm: int) -> str:
+    inches = round(cm / 2.54)
+    return f"{inches // 12}'{inches % 12}\""
+
+
+def lbs(kg: int) -> str:
+    return f"{round(kg * 2.20462)} lbs"
+
+
+def ft_in_cm(cm: int) -> str:  # 175 and 176 cm are both 5'9"; the cm keeps them apart
+    return f"{ft_in(cm)} · {cm} cm"
+
+
 c1, c2, c3, c4 = st.columns([1.2, 0.7, 1, 1])
 arch_name = c1.selectbox("Archetype", ARCHS, key="arch")
+if ss.get("last_arch") not in (None, arch_name):
+    ss["note"] = None  # a plan message belongs to the archetype it was made for
+ss["last_arch"] = arch_name
 arch = RULES.archetypes[arch_name]
-h_lo, h_hi = arch.height_range or (arch.default_height - 13, arch.default_height + 13)
+h_lo, h_hi = arch.height_range
+w_lo, w_hi = arch.weight_range
 level = c2.number_input("Level", 1, B.MAX_LEVEL, key="level")
-ss.setdefault(f"h_{arch_name}", arch.default_height)
-ss.setdefault(f"w_{arch_name}", arch.default_weight)
-height = c3.slider("Height (cm)", h_lo, h_hi, key=f"h_{arch_name}",
-                   help=None if arch.height_range else "This archetype's exact height range isn't confirmed yet.")
-weight = c4.slider("Weight (kg)", *arch.weight_range, key=f"w_{arch_name}")
+hk, wk = f"h_{arch_name}", f"w_{arch_name}"
+# First visit to an archetype: start at its first role's suggested body.
+_dh, _dw = B.role_body(RULES, ROLES, arch_name, ss.get(f"role_{arch_name}", B.role_names(ROLES, arch_name)[0]))
+ss[hk] = min(max(int(ss.get(hk, _dh)), h_lo), h_hi)
+ss[wk] = min(max(int(ss.get(wk, _dw)), w_lo), w_hi)
+height = c3.select_slider("Height", list(range(h_lo, h_hi + 1)), key=hk, format_func=ft_in_cm,
+                          help=f"{arch_name}: {ft_in(h_lo)} to {ft_in(h_hi)}. Default {ft_in(arch.default_height)}.")
+weight = c4.select_slider("Weight", list(range(w_lo, w_hi + 1)), key=wk, format_func=lbs,
+                          help=f"{arch_name}: {lbs(w_lo)} to {lbs(w_hi)}. Default {lbs(arch.default_weight)}.")
 
 owned_free = set(arch.signatures) | set(fac_styles)
 reachable = [p for p in B.reachable_playstyles(RULES, arch_name, list(RULES.playstyles)) if p not in owned_free]
 
+
 # --- Optimizer ------------------------------------------------------------------------
-with st.expander("⚡ Optimizer: plan a level-70 build for a role", expanded=not ss["bought"].get(arch_name)):
-    o1, o2, o3 = st.columns([1.2, 1.6, 1])
-    role = o1.selectbox("Role", B.role_names(ROLES, arch_name), key=f"role_{arch_name}")
-    rdef = B.get_role(ROLES, arch_name, role)
-    rh, rw = B.role_body(RULES, ROLES, arch_name, role)
-    want_ps = o2.multiselect("PlayStyles to unlock (blank = the role's picks)", reachable,
+def _pr_key(cat):
+    return f"pr_{arch_name}_{cat}"
+
+
+def _apply_role(set_body: bool = True):
+    """Picking a role sets the sliders and the role's height/weight (once; you can change them after)."""
+    r = B.get_role(ROLES, arch_name, ss[f"role_{arch_name}"])
+    for cat in CATS:
+        ss[_pr_key(cat)] = LEVELS[r["priorities"][cat]]
+    if set_body:
+        ss[hk], ss[wk] = B.role_body(RULES, ROLES, arch_name, ss[f"role_{arch_name}"])
+
+
+def _role_body_to_sliders():
+    ss[hk], ss[wk] = B.role_body(RULES, ROLES, arch_name, ss[f"role_{arch_name}"])
+
+
+role_key = f"role_{arch_name}"
+ss.setdefault(role_key, B.role_names(ROLES, arch_name)[0])
+if _pr_key("Pace") not in ss:
+    _apply_role(set_body=False)  # body was set above, before its sliders drew
+
+with st.expander("⚡ Optimizer: plan a level-70 build", expanded=not ss["bought"].get(arch_name)):
+    o1, o2, o3, o4 = st.columns([1.2, 1, 1, 1.1])
+    o1.selectbox("Start from a role", B.role_names(ROLES, arch_name), key=role_key, on_change=_apply_role,
+                 help="Sets the priority sliders, body, Specialization and AcceleRATE to the role's. "
+                      "Then change anything you like.")
+    rdef = B.get_role(ROLES, arch_name, ss[role_key])
+    rh, rw = B.role_body(RULES, ROLES, arch_name, ss[role_key])
+    role_spec, role_acc = rdef.get("specialization"), rdef.get("accelerate")
+    spec = o2.selectbox("Specialization", [f"Role default ({role_spec or 'none'})", "None"] + list(arch.specializations),
+                        key=f"spec_{arch_name}")
+    accel = o3.selectbox("AcceleRATE", [f"Role default ({role_acc or 'any'})", "Any", "Explosive", "Lengthy"],
+                         key=f"acc_{arch_name}")
+    o4.write("")
+    o4.button(f"↺ Role's height & weight ({ft_in(rh)}, {lbs(rw)})", on_click=_role_body_to_sliders,
+              width="stretch", help="The optimizer plans for the height and weight at the top. "
+                                    "This puts them back to the role's suggestion.")
+
+    st.markdown("**Priorities** (same groups as in game) · Off = no points · Medium = 75+ · High = 80+ · "
+                "Very high = 84+ · **Max = top stats as high as they go** (pace 97+, Agility/Reactions/Vision/"
+                "Finishing/Shot Power 93+), the rest 87+")
+    st.caption("Stamina, Slide Tackle, Heading, Jumping, Crossing and Curve only get spare AP unless a role target "
+               "or PlayStyle asks for them. Hover a slider to see its stats.")
+    cols = st.columns(3)
+    priorities = {}
+    for i, cat in enumerate(CATS):
+        g = ROLES["categories"][cat]
+        with cols[i % 3]:
+            priorities[cat] = LEVELS.index(st.select_slider(
+                cat, LEVELS, key=_pr_key(cat),
+                help=f"Top stats: {', '.join(f'{k} (Max {v})' for k, v in g['key'].items())}"
+                     + (f" · Also: {', '.join(g['core'])}" if g["core"] else "")
+                     + (f" · Spare AP only: {', '.join(g['light'])}" if g["light"] else "")))
+    role_extra = rdef.get("extra") or {}
+    use_extra = bool(role_extra) and st.checkbox(
+        "Also the role's targets: " + ", ".join(f"{k} {v}" for k, v in role_extra.items()),
+        True, key=f"useextra_{arch_name}_{ss[role_key]}") if role_extra else False
+
+    p1, p2, p3 = st.columns([2.4, 0.8, 0.8])
+    want_ps = p1.multiselect("PlayStyles to unlock (blank = picked to suit your priorities)", reachable,
                              max_selections=B.slots_for_level(B.MAX_LEVEL), key=f"wantps_{arch_name}",
                              help="Signature and facility PlayStyles are already yours and don't use a slot.")
-    role_spec = rdef.get("specialization")
-    spec = o3.selectbox("Specialization", [f"Role default ({role_spec or 'none'})", "None"] + list(arch.specializations),
-                        key=f"spec_{arch_name}")
-    o4, o5, o6, o7 = st.columns([1.2, 1.2, 0.8, 0.8])
-    role_acc = rdef.get("accelerate")
-    accel = o4.selectbox("AcceleRATE", [f"Role default ({role_acc or 'any'})", "Any", "Explosive", "Lengthy"],
-                         key=f"acc_{arch_name}")
-    use_body = o5.checkbox(f"Use role's body ({rh} cm / {rw} kg)", True, key=f"usebody_{arch_name}",
-                           help="Off = plan for the height and weight set above.")
-    go = o6.button("Optimize", type="primary", width="stretch")
-    surprise = o7.button("🎲 Surprise me", width="stretch")
-    st.caption(f"**{role}** focuses on {', '.join(rdef['primary'])}; then {', '.join(rdef['secondary'])}."
-               + (f" Source: {rdef['source']}." if rdef.get("source") else ""))
+    p2.write(""); p3.write("")
+    go = p2.button("Optimize", type="primary", width="stretch")
+    surprise = p3.button("🎲 Surprise me", width="stretch",
+                         help="A different build within the same priorities.")
+    st.caption("Att. Position, FK Accuracy, Penalties and Volleys only get points when a PlayStyle or "
+               "Specialization needs them." + (f" Role source: {rdef['source']}." if rdef.get("source") else ""))
 
     if go or surprise:
-        rb = B.optimize_role(RULES, profile, ROLES, arch_name, role,
-                             None if use_body else height, None if use_body else weight,
-                             playstyles=want_ps or None,
-                             specialization=B.ROLE_DEFAULT if spec.startswith("Role default") else
-                                            (None if spec == "None" else spec),
-                             accelerate=B.ROLE_DEFAULT if accel.startswith("Role default") else
-                                        (None if accel == "Any" else accel),
-                             seed=random.randrange(1_000_000) if surprise else None)
-        out = rb.outcome
+        ph, pw_ = height, weight
+        plan = B.optimize_priorities(
+            RULES, profile, ROLES, arch_name, priorities, ph, pw_,
+            extra=role_extra if use_extra else None, playstyles=want_ps or None, playstyle_pool=None if want_ps else rdef.get("playstyles"),
+            specialization=role_spec if spec.startswith("Role default") else (None if spec == "None" else spec),
+            accelerate=role_acc if accel.startswith("Role default") else (None if accel == "Any" else accel),
+            seed=random.randrange(1_000_000) if surprise else None)
+        out = plan.outcome
         if out.feasible:
             ss["bought"][arch_name] = dict(out.build.bought)
-            ss["equipped"][arch_name] = list(rb.playstyles)
+            ss["equipped"][arch_name] = list(plan.playstyles)
             ss["ver"] += 1
             ss["pending_level"] = True
-            ss["pending_body"] = (arch_name, rb.height, rb.weight)
-            extras = [f"{rb.height} cm / {rb.weight} kg"]
-            if rb.accelerate:
-                extras.append(rb.accelerate)
-            if rb.specialization:
-                extras.append(f"{rb.specialization} unlocked")
-            note = (f"Loaded a **{role}** plan{' (surprise)' if surprise else ''}: {', '.join(extras)}. "
-                    f"{out.message}.")
-            if rb.relaxed:
-                note += f" Adjusted to make it work: {', '.join(rb.relaxed)}."
+            extras = [f"planned at {ft_in(plan.height)}, {lbs(plan.weight)}"]
+            if plan.accelerate:
+                extras.append(plan.accelerate)
+            if plan.specialization:
+                extras.append(f"{plan.specialization} unlocked")
+            note = f"Loaded a plan{' (surprise)' if surprise else ''}: {', '.join(extras)}. {out.message}."
+            if plan.relaxed:
+                note += f" To fit the AP: {B.summarize_relaxed(plan.relaxed)}."
+            if plan.spikes:
+                note += f" Pushed to the max this time: {', '.join(plan.spikes)}."
             ss["note"] = ("ok", note)
         else:
             ss["note"] = ("err", f"Can't build that: {out.message}")
@@ -272,11 +359,77 @@ if ss["note"]:
     kind, msg = ss["note"]
     (st.success if kind == "ok" else st.error)(msg)
 
-# --- Attribute board ----------------------------------------------------------------
+# --- Summary + tabs -------------------------------------------------------------------
 bought = ss["bought"].setdefault(arch_name, {})
 budget, exact = B.ap_for_level(RULES, level)
+res = B.evaluate(RULES, profile, B.Build(arch_name, level, height, weight, dict(bought),
+                                         ss["equipped"].get(arch_name, [])))
 
-with st.container(border=True):
+def save_build_ui(key: str):
+    """Name + save the current build (or sign in first)."""
+    if not ss["email"]:
+        st.caption("Sign in to save builds. Your email is your profile.")
+        signin_form(f"signin_{key}")
+        return
+    name = st.text_input("Build name", placeholder=f"e.g. {arch_name} Sunday league", key=f"bname_{key}")
+    if st.button("💾 Save", type="primary", width="stretch", key=f"bsave_{key}"):
+        if not name.strip():
+            st.error("Give the build a name first.")
+            return
+        ss["profile"]["builds"][name.strip()] = P.build_to_dict(
+            B.Build(arch_name, level, height, weight, dict(bought), ss["equipped"].get(arch_name, [])))
+        P.save_profile(STORAGE, ss["email"], ss["profile"])
+        ss["note"] = ("ok", f"Saved build **{name.strip()}**.")
+        st.rerun()
+
+
+m1, m2, m3, m4 = st.columns([1, 1, 1, 0.9])
+m1.metric("AP spent", f"{res.ap_spent:,} / {res.ap_budget:,}")
+m2.metric("AcceleRATE", res.accelerate)
+unlocked_specs = [n for n, s_ in res.specializations.items() if s_["met"]]
+m3.metric("Specialization", ", ".join(unlocked_specs) or "none yet")
+with m4:
+    with st.popover("💾 Save build", width="stretch"):
+        save_build_ui("pop")
+    if st.button("↺ Reset build", width="stretch"):
+        ss["bought"][arch_name] = {}
+        ss["equipped"][arch_name] = []
+        ss["ver"] += 1
+        ss["note"] = None
+        st.rerun()
+for p in res.problems:
+    if "chosen but" not in p:
+        st.warning(p)
+
+
+def _status(s_):
+    if s_["met"]:
+        return "✅ unlocked"
+    if not s_["reachable"]:
+        return "❌ out of reach"
+    return ", ".join(f"+{v} {k}" for k, v in s_["missing"].items()) + f" ({s_['ap_needed']} AP)"
+
+
+n_ps = sum(1 for p in res.playstyles if res.playstyles[p]["met"] and p not in owned_free)
+n_saved = len(ss["profile"]["builds"]) if ss["email"] else 0
+VIEWS = {"attr": "📊 Attributes", "ps": f"🎯 PlayStyles · {n_ps} unlocked",
+         "spec": f"⭐ Specializations · {len(unlocked_specs)}/3", "saved": f"💾 Saved builds · {n_saved}"}
+ss.setdefault("view", "attr")
+if pv := ss.pop("pending_view", None):
+    ss["view"] = pv
+
+
+def _keep_a_view():  # clicking the selected view again would deselect it; stay put instead
+    if ss["view"] is None:
+        ss["view"] = ss.get("last_view", "attr")
+    ss["last_view"] = ss["view"]
+
+
+view = st.segmented_control("View", list(VIEWS), format_func=VIEWS.get, key="view", on_change=_keep_a_view,
+                            label_visibility="collapsed", width="stretch") or "attr"
+ss["last_view"] = view
+
+if view == "attr":
     data = board_data(RULES, arch, profile, height, weight, bought, budget)
     new = attribute_board(data, key=f"board_{arch_name}_{ss['ver']}")
     if new is not None and new != bought:
@@ -286,86 +439,61 @@ with st.container(border=True):
                "Hover a stat for its breakdown and the price of the next point."
                + ("" if exact else f" Level {level}'s AP total is estimated (exact at milestones and 55+)."))
 
-res = B.evaluate(RULES, profile, B.Build(arch_name, level, height, weight, dict(bought),
-                                         ss["equipped"].get(arch_name, [])))
-
-m1, m2, m3, m4 = st.columns(4)
-m1.metric("AP spent", f"{res.ap_spent:,} / {res.ap_budget:,}")
-m2.metric("AcceleRATE", res.accelerate)
-m3.metric("PlayStyle slots", f"{res.slots} at level {level}")
-if m4.button("Reset build", width="stretch"):
-    ss["bought"][arch_name] = {}
-    ss["equipped"][arch_name] = []
-    ss["ver"] += 1
-    ss["note"] = None
-    st.rerun()
-for p in res.problems:
-    if "chosen but" not in p:
-        st.warning(p)
-
-# --- Saved builds ----------------------------------------------------------------------
-with st.container(border=True):
-    st.subheader("Saved builds")
-    if not ss["email"]:
-        st.caption("Sign in (sidebar) to save builds and come back to them.")
-    else:
-        builds = ss["profile"]["builds"]
-        s1, s2 = st.columns([2, 1])
-        name = s1.text_input("Name this build", placeholder=f"e.g. {arch_name} for Sunday league",
-                             label_visibility="collapsed")
-        if s2.button("💾 Save build", width="stretch", disabled=not name.strip()):
-            builds[name.strip()] = P.build_to_dict(B.Build(arch_name, level, height, weight, dict(bought),
-                                                           ss["equipped"].get(arch_name, [])))
-            P.save_profile(STORAGE, ss["email"], ss["profile"])
-            st.toast(f"Saved {name.strip()}")
-        if builds:
-            names = sorted(builds, key=lambda n: builds[n].get("saved_at", ""), reverse=True)
-            l1, l2, l3 = st.columns([2, 0.5, 0.5])
-            pick = l1.selectbox("Your builds", names, label_visibility="collapsed",
-                                format_func=lambda n: f"{n} · {builds[n]['archetype']} lvl {builds[n]['level']}")
-            if l2.button("Load", width="stretch"):
-                ss["pending_build"] = builds[pick]
-                ss["note"] = ("ok", f"Loaded saved build **{pick}**.")
-                st.rerun()
-            if l3.button("Delete", width="stretch"):
-                del builds[pick]
-                P.save_profile(STORAGE, ss["email"], ss["profile"])
-                st.rerun()
-
-# --- PlayStyles + Specializations -----------------------------------------------------
-def _status(s):
-    if s["met"]:
-        return "✅ unlocked"
-    if not s["reachable"]:
-        return "❌ out of reach"
-    return ", ".join(f"+{v} {k}" for k, v in s["missing"].items()) + f" ({s['ap_needed']} AP)"
-
-
-left, right = st.columns([3, 2])
-with left:
-    st.subheader("PlayStyles")
+if view == "ps":
     st.caption(f"Signatures: **{', '.join(arch.signatures)}**"
-               + (f" · From facilities: **{', '.join(fac_styles)}**" if fac_styles else ""))
-    met = [p for p, s in res.playstyles.items() if s["met"] and p not in owned_free]
+               + (f" · From facilities: **{', '.join(fac_styles)}**" if fac_styles else "")
+               + f" · {res.slots} slots at level {level}")
+    met = [p for p, s_ in res.playstyles.items() if s_["met"] and p not in owned_free]
     eq_key = f"eq_{arch_name}_{ss['ver']}"
     ss[eq_key] = [p for p in ss.get(eq_key, ss["equipped"].get(arch_name, [])) if p in met][:res.slots]
     ss["equipped"][arch_name] = st.multiselect(
-        f"Equipped ({res.slots} slots)", met, max_selections=res.slots or None, key=eq_key, disabled=res.slots == 0)
+        "Equipped", met, max_selections=res.slots or None, key=eq_key, disabled=res.slots == 0)
     order = sorted((p for p in res.playstyles if p not in owned_free),
                    key=lambda p: (not res.playstyles[p]["met"], not res.playstyles[p]["reachable"],
                                   res.playstyles[p]["ap_needed"]))
     st.dataframe(pd.DataFrame([{"PlayStyle": p,
                                 "Needs (bought points)": ", ".join(f"{k} {v}" for k, v in RULES.playstyles[p].items()),
                                 "Status": _status(res.playstyles[p])} for p in order]),
-                 hide_index=True, width="stretch", height=420)
-with right:
-    st.subheader("Specializations")
+                 hide_index=True, width="stretch", height=560)
+
+if view == "spec":
     rows = []
-    for name, s in res.specializations.items():
+    for name, s_ in res.specializations.items():
         d = arch.specializations[name]
-        rows.append({"Specialization": name, "PlayStyle+": s["playstyle_plus"],
-                     "Needs": ", ".join(f"{k} {v}" for k, v in d["reqs"].items())
-                              + ("" if d["confirmed"] else " (+ one unconfirmed)"),
-                     "Status": _status(s)})
+        rows.append({"Specialization": name, "PlayStyle+": s_["playstyle_plus"],
+                     "Needs (bought points)": ", ".join(f"{k} {v}" for k, v in d["reqs"].items())
+                                             + ("" if d["confirmed"] else " (+ one unconfirmed)"),
+                     "Status": _status(s_)})
     st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
     st.caption("A Specialization lets you swap a Signature for its PlayStyle+. Only one can be active.")
+
+if view == "saved":
+    if not ss["email"]:
+        st.markdown("**Sign in to save builds.** Your email is your profile; add a PIN in the sidebar if you want it private.")
+        c_l, _ = st.columns([1, 1])
+        with c_l:
+            signin_form("signin_saved")
+    else:
+        builds = ss["profile"]["builds"]
+        c_l, c_r = st.columns([1, 1.4])
+        with c_l:
+            st.markdown("**Save the current build**")
+            save_build_ui("tab")
+        with c_r:
+            st.markdown("**Your builds**")
+            if not builds:
+                st.caption("Nothing saved yet.")
+            for n in sorted(builds, key=lambda n: builds[n].get("saved_at", ""), reverse=True):
+                bd = builds[n]
+                r1, r2, r3 = st.columns([2.2, 0.6, 0.6])
+                r1.markdown(f"**{n}**  \n{bd['archetype']} · level {bd['level']} · "
+                            f"{ft_in(int(bd['height']))}, {lbs(int(bd['weight']))}")
+                if r2.button("Load", key=f"load_{n}", width="stretch"):
+                    ss["pending_build"] = bd
+                    ss["note"] = ("ok", f"Loaded saved build **{n}**.")
+                    ss["pending_view"] = "attr"
+                    st.rerun()
+                if r3.button("Delete", key=f"del_{n}", width="stretch"):
+                    del builds[n]
+                    P.save_profile(STORAGE, ss["email"], ss["profile"])
+                    st.rerun()
