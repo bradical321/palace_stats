@@ -32,14 +32,9 @@ class Profiles(unittest.TestCase):
         self.assertIsNotNone(P.load_profile(self.st, "b@x.com"))
         self.assertEqual(P.load_profile(self.st, "a@x.com")["archetype_levels"], {"Boss": 10})
 
-    def test_pin(self):
-        prof = P.set_pin(P.empty_profile(), "1234")
-        P.save_profile(self.st, "a@x.com", prof)
-        got = P.load_profile(self.st, "a@x.com")
-        self.assertTrue(P.has_pin(got))
-        self.assertTrue(P.check_pin(got, "1234"))
-        self.assertFalse(P.check_pin(got, "9999"))
-        self.assertNotIn("1234", str(got))  # stored hashed
+    def test_any_name_works_case_insensitive(self):
+        P.save_profile(self.st, "Brad", P.empty_profile())
+        self.assertIsNotNone(P.load_profile(self.st, "  brad "))
 
     def test_club_facilities_default_then_saved(self):
         self.assertEqual(P.load_club_facilities(self.st).attributes, B.load_default_facilities().attributes)

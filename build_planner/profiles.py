@@ -3,13 +3,12 @@ backend (local CSVs in dev, the shared Drive folder when deployed).
 
 profiles table: one row per email, the profile as JSON. A profile holds the
 player's archetype levels (masteries), which club facilities they DON'T have,
-and their saved builds. An optional PIN stops others loading it.
+and their saved builds. The profile name is anything people type (an email, 'brad');
+it isn't private, just first come, first served.
 """
 from __future__ import annotations
 
-import hashlib
 import json
-import secrets
 from datetime import datetime, timezone
 
 import pandas as pd
@@ -27,12 +26,8 @@ def normalize_email(email: str) -> str:
     return (email or "").strip().lower()
 
 
-def _hash_pin(pin: str, salt: str) -> str:
-    return hashlib.sha256(f"{salt}:{pin}".encode()).hexdigest()
-
-
 def empty_profile() -> dict:
-    return {"archetype_levels": {}, "facilities_off": [], "builds": {}, "pin_salt": None, "pin_hash": None}
+    return {"archetype_levels": {}, "facilities_off": [], "builds": {}}
 
 
 def _read_all(storage) -> pd.DataFrame:
@@ -50,25 +45,6 @@ def load_profile(storage, email: str) -> dict | None:
         return None
     prof = {**empty_profile(), **json.loads(row.iloc[0]["profile_json"])}
     return prof
-
-
-def has_pin(profile: dict) -> bool:
-    return bool(profile.get("pin_hash"))
-
-
-def check_pin(profile: dict, pin: str) -> bool:
-    if not has_pin(profile):
-        return True
-    return _hash_pin(pin or "", profile["pin_salt"]) == profile["pin_hash"]
-
-
-def set_pin(profile: dict, pin: str | None) -> dict:
-    if pin:
-        salt = secrets.token_hex(8)
-        profile.update(pin_salt=salt, pin_hash=_hash_pin(pin, salt))
-    else:
-        profile.update(pin_salt=None, pin_hash=None)
-    return profile
 
 
 def save_profile(storage, email: str, profile: dict) -> None:

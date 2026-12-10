@@ -118,7 +118,7 @@ if psync := ss.pop("pending_star_sync", None):
 # Remembered via the URL (?profile=you@x.com) so a bookmark brings your setup back.
 if ss["email"] is None and (qp := st.query_params.get("profile")):
     prof = P.load_profile(STORAGE, qp)
-    if prof and not P.has_pin(prof):
+    if prof:
         ss["email"], ss["profile"] = P.normalize_email(qp), prof
         _apply_profile(prof)
 
@@ -140,27 +140,47 @@ def safe_save(what: str, fn) -> bool:
         return False
 
 
+def _current_setup() -> tuple[dict, list]:
+    """Archetype levels and unticked facilities as they're set right now."""
+    lv = {a: int(ss.get(f"lvl_{a}") or 0) for a in ARCHS}
+    off = [n for n in CLUB_FAC.attributes if not ss.get(f"fac_{n}", True)] + \
+          [p for p in CLUB_FAC.playstyles if not ss.get(f"facps_{p}", True)]
+    return {a: l for a, l in lv.items() if l}, off
+
+
 def signin_form(form_key: str):
+    """Load an existing profile by name, or create a new one (names are first come, first served)."""
     with st.form(form_key, border=False):
-        email_in = st.text_input("Email", placeholder="you@example.com", key=f"{form_key}_email")
-        pin_in = st.text_input("PIN (only if you set one)", type="password", max_chars=8, key=f"{form_key}_pin")
-        if st.form_submit_button("Load or create profile", width="stretch"):
-            em = P.normalize_email(email_in)
-            if "@" not in em:
-                st.error("Enter an email.")
+        name_in = st.text_input("Profile name", placeholder="e.g. brad", key=f"{form_key}_name",
+                                help="Any name or email. Not case-sensitive.")
+        c_load, c_new = st.columns(2)
+        load = c_load.form_submit_button("Load", width="stretch")
+        create = c_new.form_submit_button("Create new", width="stretch")
+        if not (load or create):
+            return
+        name = P.normalize_email(name_in)
+        if not name:
+            st.error("Type a profile name.")
+            return
+        prof = P.load_profile(STORAGE, name)
+        if load and prof is None:
+            st.error(f"No profile called “{name}”. Check the spelling, or press Create new.")
+            return
+        if create and prof is not None:
+            st.error(f"“{name}” is already taken. Pick another name, or press Load if it's yours.")
+            return
+        if create:
+            prof = P.empty_profile()
+            prof["archetype_levels"], prof["facilities_off"] = _current_setup()
+            if not safe_save("the new profile", lambda: P.save_profile(STORAGE, name, prof)):
                 return
-            prof = P.load_profile(STORAGE, em)
-            if prof and not P.check_pin(prof, pin_in):
-                st.error("Wrong PIN for that profile.")
-                return
-            new_profile = prof is None
-            ss["email"], ss["profile"] = em, prof or P.empty_profile()
-            st.query_params["profile"] = em
-            if not new_profile:
-                ss["pending_profile"] = prof
-            ss["note"] = ("ok", f"New profile for {em}. Set your archetype levels and press Save setup."
-                          if new_profile else f"Loaded {em}.")
-            st.rerun()
+        ss["email"], ss["profile"] = name, prof
+        st.query_params["profile"] = name
+        if load:
+            ss["pending_profile"] = prof
+        ss["note"] = ("ok", f"Created profile “{name}”. Your setup and builds save to it." if create
+                      else f"Loaded profile “{name}”.")
+        st.rerun()
 
 
 # --- Sidebar: profile + setup ----------------------------------------------------------
@@ -174,8 +194,8 @@ with st.sidebar:
             st.rerun()
     else:
         signin_form("signin")
-        st.caption("Sign in to save your archetype levels and builds. No password: anyone who "
-                   "types your email can see your profile unless you add a PIN.")
+        st.caption("Load or create a profile to save your archetype levels and builds. "
+                   "No password: anyone who types your profile name can open it.")
 
     st.header("Your setup")
     save_slot = st.container()  # Save setup button goes here, filled in below once values are known
@@ -214,17 +234,6 @@ with st.sidebar:
                     st.toast("Setup saved")
         else:
             st.caption("Sign in above to save these.")
-
-    if ss["email"]:
-        with st.expander("PIN"):
-            st.caption("Optional. With a PIN, your profile can't be opened from just your email.")
-            new_pin = st.text_input("New PIN (blank = remove)", type="password", max_chars=8, key="new_pin")
-            if st.button("Set PIN", width="stretch"):
-                P.set_pin(ss["profile"], new_pin or None)
-                if safe_save("your PIN", lambda: P.save_profile(STORAGE, ss["email"], ss["profile"])):
-                    if new_pin:  # don't auto-load from the URL any more
-                        st.query_params.clear()
-                    st.toast("PIN set" if new_pin else "PIN removed")
 
     # --- Club admin: edit the club's facilities --------------------------------------
     with st.expander("Club admin"):
@@ -456,7 +465,7 @@ res = B.evaluate(RULES, profile, B.Build(arch_name, level, height, weight, dict(
 def save_build_ui(key: str):
     """Name + save the current build (or sign in first)."""
     if not ss["email"]:
-        st.caption("Sign in to save builds. Your email is your profile.")
+        st.caption("Load or create a profile to save builds.")
         signin_form(f"signin_{key}")
         return
     name = st.text_input("Build name", placeholder=f"e.g. {arch_name} Sunday league", key=f"bname_{key}")
@@ -571,7 +580,7 @@ if view == "spec":
 
 if view == "saved":
     if not ss["email"]:
-        st.markdown("**Sign in to save builds.** Your email is your profile; add a PIN in the sidebar if you want it private.")
+        st.markdown("**Load or create a profile to save builds.** Any name works, e.g. *brad*.")
         c_l, _ = st.columns([1, 1])
         with c_l:
             signin_form("signin_saved")
