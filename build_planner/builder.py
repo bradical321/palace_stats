@@ -494,8 +494,8 @@ def optimize(rules: Rules, profile: Profile, req: OptimizeRequest) -> OptimizeRe
                    for a, n in base.items())
     if required > budget:
         return OptimizeResult(False, None, None, required,
-                              f"Targets cost {required} AP; level {req.level} leaves {budget} after stars "
-                              f"({required - budget} short)")
+                              f"those settings need {required} AP but only {budget} is available after stars "
+                              f"({required - budget} short). Lower a priority or two")
 
     # Spend what's left: multiple-choice knapsack over attributes, exact via DP on AP.
     weights = req.weights or default_weights(arch)
