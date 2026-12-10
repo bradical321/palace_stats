@@ -174,9 +174,11 @@ _board = st.components.v2.component("attribute_board", css=CSS, js=JS)
 
 
 def board_data(rules: B.Rules, arch: B.Archetype, profile: B.Profile, height: int, weight: int,
-               bought: dict[str, int], budget: int, key_attrs: set[str] = frozenset()) -> dict:
-    body = B.body_shift(arch, height, weight)
-    mastery = B.mastery_bonus(rules, profile.archetype_levels)
+               bought: dict[str, int], budget: int, key_attrs: set[str] = frozenset(),
+               show_boosts: bool = True) -> dict:
+    """show_boosts=False is the in-game 'Attribute Totals: OFF' view: start + bought only."""
+    body = B.body_shift(arch, height, weight) if show_boosts else {}
+    mastery = B.mastery_bonus(rules, profile.archetype_levels) if show_boosts else {}
     groups: dict[str, list[str]] = {}
     for n in rules.attribute_order:
         groups.setdefault(arch.attrs[n].group, []).append(n)
@@ -188,7 +190,8 @@ def board_data(rules: B.Rules, arch: B.Archetype, profile: B.Profile, height: in
         attrs[n] = {
             "start": a.start, "cap": a.cap, "tier": a.tier.replace("_", " "), "costs": costs,
             "key": n in key_attrs,
-            "bonus": {"mastery": mastery.get(n, 0), "facilities": profile.facilities.attributes.get(n, 0),
+            "bonus": {"mastery": mastery.get(n, 0),
+                      "facilities": profile.facilities.attributes.get(n, 0) if show_boosts else 0,
                       "body": body.get(n, 0)},
         }
     return {

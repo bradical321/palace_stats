@@ -26,7 +26,7 @@ import profiles as P
 from board import attribute_board, board_data
 from storage import _setting, get_storage
 
-st.set_page_config(page_title="Pro Clubs Build Planner", page_icon="🛠️", layout="wide")
+st.set_page_config(page_title="Clubs Archetype Optimizer", page_icon="🛠️", layout="wide")
 
 
 @st.cache_resource
@@ -166,8 +166,8 @@ with st.sidebar:
             levels[a] = st.segmented_control(
                 f"{a} · {m1} / {m2}", list(MASTERY_BRACKETS), format_func=MASTERY_BRACKETS.get,
                 key=f"lvl_{a}", width="stretch") or 0
-    with st.expander("Club facilities"):
-        st.caption("Your club's setup. Untick anything you don't have.")
+    with st.expander("Current Palace facilities"):
+        st.caption("Palace's current facilities. Untick any you want to plan without.")
         fac_attrs = {}
         for n, v in CLUB_FAC.attributes.items():
             ss.setdefault(f"fac_{n}", True)
@@ -214,7 +214,7 @@ with st.sidebar:
                     st.rerun()
                 st.error("Wrong password." if expected else "No admin password is configured.")
         else:
-            st.caption("The club's facilities everyone starts from. One row per boost or PlayStyle.")
+            st.caption("Current Palace facilities, which everyone starts from. One row per boost or PlayStyle.")
             fac_df = pd.DataFrame(
                 [{"Kind": "attribute", "Name": n, "Value": v} for n, v in CLUB_FAC.attributes.items()]
                 + [{"Kind": "playstyle", "Name": p, "Value": None} for p in CLUB_FAC.playstyles])
@@ -250,8 +250,8 @@ with st.sidebar:
 profile = B.Profile(archetype_levels={a: l for a, l in levels.items() if l},
                     facilities=B.Facilities(fac_attrs, fac_styles))
 
-st.title("Pro Clubs Build Planner")
-st.caption("FC 27 Season 3 · outfield archetypes. PlayStyles and Specializations only count points you buy, not boosts.")
+st.title("Clubs Archetype Optimizer")
+st.caption("FC 27 Season 3 · outfield archetypes")
 
 # --- Archetype + body ---------------------------------------------------------------
 CATS = B.categories(ROLES)
@@ -325,7 +325,9 @@ with st.expander("⚡ Optimizer: plan a level-70 build", expanded=not ss["bought
     rdef = B.get_role(ROLES, arch_name, ss[role_key])
     rh, rw = B.role_body(RULES, ROLES, arch_name, ss[role_key])
     role_spec, role_acc = rdef.get("specialization"), rdef.get("accelerate")
-    spec = o2.selectbox("Specialization", [f"Role default ({role_spec or 'none'})", "None"] + list(arch.specializations),
+    spec = o2.selectbox("Specialization", ["None"] + list(arch.specializations),
+                        format_func=lambda x: f"{x} (role's pick)" if x == role_spec else x,
+                        help="Optional. Unlocking one costs a lot of AP (300-600).",
                         key=f"spec_{arch_name}")
     accel = o3.selectbox("AcceleRATE", [f"Role default ({role_acc or 'any'})", "Any", "Explosive", "Lengthy"],
                          key=f"acc_{arch_name}")
@@ -370,7 +372,7 @@ with st.expander("⚡ Optimizer: plan a level-70 build", expanded=not ss["bought
         plan = B.optimize_priorities(
             RULES, profile, ROLES, arch_name, priorities, ph, pw_,
             extra=role_extra if use_extra else None, playstyles=want_ps or None, playstyle_pool=None if want_ps else rdef.get("playstyles"),
-            specialization=role_spec if spec.startswith("Role default") else (None if spec == "None" else spec),
+            specialization=None if spec == "None" else spec,
             accelerate=role_acc if accel.startswith("Role default") else (None if accel == "Any" else accel),
             seed=random.randrange(1_000_000) if surprise else None)
         out = plan.outcome
@@ -469,7 +471,10 @@ view = st.segmented_control("View", list(VIEWS), format_func=VIEWS.get, key="vie
 ss["last_view"] = view
 
 if view == "attr":
-    data = board_data(RULES, arch, profile, height, weight, bought, budget)
+    show_boosts = st.toggle("Show boosts", True, key="show_boosts",
+                            help="Off = the in-game 'Attribute Totals: OFF' view: starting values plus what you buy, "
+                                 "without facilities, masteries or height/weight. Shows what to buy up to in game.")
+    data = board_data(RULES, arch, profile, height, weight, bought, budget, show_boosts=show_boosts)
     new = attribute_board(data, key=f"board_{arch_name}_{ss['ver']}")
     if new is not None and new != bought:
         ss["bought"][arch_name] = new
