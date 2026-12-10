@@ -1,0 +1,34 @@
+specialization,archetype,playstyle_plus,requirements,published_ap,fully_confirmed
+Marauder+,Marauder,Slide Tackle+,Sprint Speed=92; Slide Tackle=90; Aggression=90,353,True
+Athlete,Marauder,Bruiser+,Def. Aware=90; Strength=92; Aggression=90,462,True
+Speedster,Marauder,Rapid+,Acceleration=90; Sprint Speed=92; Dribbling=90,545,True
+Boss+,Boss,Slide Tackle+,Slide Tackle=92; Strength=90; Aggression=90,316,True
+Capitano,Boss,Block+,Agility=90; Reactions=90; Def. Aware=92,519,True
+Enforcer,Boss,Press Proven+,Vision=90; Ball Control=90; Composure=92,548,True
+Progressor+,Progressor,Jockey+,Long Pass=90; Def. Aware=90; Stand Tackle=92,401,True
+Pioneer,Progressor,Pinged Pass+,Short Pass=90; Long Pass=90; Dribbling=92,543,True
+Janitor,Progressor,Quick Step+,Acceleration=92; Sprint Speed=90; Slide Tackle=90,575,True
+Disruptor+,Disruptor,Intercept+,Balance=90; Reactions=90; Interceptions=92,454,True
+Destroyer,Disruptor,Slide Tackle+,Sprint Speed=90; Slide Tackle=90; Strength=92,497,True
+Anchor,Disruptor,Bruiser+,Short Pass=92; Ball Control=90; Dribbling=90,618,True
+Recycler+,Recycler,Pinged Pass+,Short Pass=92; Long Pass=90; Strength=90,412,True
+Thief,Recycler,Anticipate+,Interceptions=90; Def. Aware=90; Stand Tackle=92,438,True
+Driver,Recycler,Enforcer+,Sprint Speed=90; Balance=92; Strength=90,470,True
+Heartbeat,Maestro,Relentless+,Agility=92; Stamina=90; Aggression=90,397,True
+Crasher,Maestro,First Touch+,Finishing=90; Ball Control=90; Composure=92,485,True
+Maestro+,Maestro,Technical+,Vision=92; Balance=90; Dribbling=90,544,True
+Creator+,Creator,Whipped Pass+,Vision=92; Crossing=90; Long Pass=90,372,True
+Architect,Creator,Dead Ball+,Shot Power=90; Crossing=92; FK Acc.=90,394,True
+Sniper,Creator,Power Shot+,Finishing=90; Shot Power=92; Long Shots=90,509,True
+Joker,Spark,Whipped Pass+,Crossing=92; Long Pass=90,326,False
+Spark+,Spark,Quick Step+,Acceleration=90; Sprint Speed=90; Agility=92,465,True
+Ace,Spark,Chip Shot+,Finishing=92; Reactions=90; Ball Control=90,495,True
+Invader,Magician,Incisive Pass+,Vision=90; Long Pass=92,348,False
+Magician+,Magician,First Touch+,Acceleration=90; Ball Control=92; Composure=90,386,True
+HotShot,Magician,Power Shot+,Finishing=90; Shot Power=92; Long Shots=90,525,True
+Finisher+,Finisher,Chip Shot+,Reactions=90; Ball Control=90; Composure=92,308,True
+Hunter,Finisher,Gamechanger+,Finishing=90; Curve=92; Balance=90,388,False
+Presser,Finisher,Relentless+,Agility=90; Stamina=92; Aggression=90,457,True
+Target+,Target,Acrobatic+,Volleys=90; Agility=90; Jumping=92,392,True
+Runner,Target,Enforcer+,Sprint Speed=92; Strength=90; Aggression=90,485,False
+Roamer,Target,Incisive Pass+,Vision=90; Short Pass=92; Long Pass=90,573,True

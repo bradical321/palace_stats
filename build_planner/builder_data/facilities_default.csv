@@ -1,0 +1,9 @@
+kind,name,value
+attribute,Short Pass,5
+attribute,Long Pass,5
+attribute,Acceleration,3
+attribute,Sprint Speed,1
+attribute,Reactions,2
+attribute,Balance,2
+attribute,Vision,3
+playstyle,Pinged Pass,

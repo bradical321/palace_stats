@@ -1,0 +1,14 @@
+level,cumulative_ap,rewards
+1,100,
+5,146,PlayStyle slot 1
+10,224,Mastery milestone
+15,301,PlayStyle slot 2
+20,397,Signature 1 becomes PlayStyle+
+30,674,Mastery milestone
+40,962,PlayStyle slot 3
+45,1106,
+50,1269,
+55,1419,PlayStyle slot 4; Signature 2 becomes PlayStyle+; Mastery milestone
+60,1569,
+65,1719,
+70,1869,

@@ -1,0 +1,5 @@
+streamlit>=1.66
+pandas
+numpy
+google-api-python-client
+google-auth

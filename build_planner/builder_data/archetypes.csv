@@ -1,0 +1,12 @@
+archetype,default_height_cm,default_weight_kg,signature_1,signature_2,mastery_attr_1,mastery_attr_2,height_min_cm,height_max_cm,weight_min_kg,weight_max_kg
+Marauder,178,75,Quick Step,Whipped Pass,Slide Tackle,Sprint Speed,,,65,85
+Boss,188,90,Bruiser,Aerial Fortress,Aggression,Strength,180,196,80,100
+Progressor,186,85,Long Ball Pass,Anticipate,Long Pass,Stand Tackle,,,75,95
+Disruptor,178,75,Jockey,Relentless,Stamina,Interceptions,,,65,85
+Recycler,182,75,Intercept,Press Proven,Def. Aware,Short Pass,,,65,85
+Maestro,175,75,Pinged Pass,Long Ball Pass,Reactions,Ball Control,,,65,85
+Creator,175,75,Incisive Pass,Inventive,FK Acc.,Vision,162,188,65,85
+Spark,175,70,Trickster,Rapid,Crossing,Dribbling,,,60,80
+Magician,175,70,Technical,Finesse Shot,Curve,Acceleration,,,60,80
+Finisher,177,80,Low Driven Shot,First Touch,Composure,Finishing,164,190,70,90
+Target,186,90,Precision Header,Enforcer,Balance,Jumping,177,195,80,100

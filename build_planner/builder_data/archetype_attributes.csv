@@ -1,0 +1,320 @@
+archetype,group,attribute,start,cap,tier
+Marauder,Ball Control,Agility,70,95,most_expensive
+Marauder,Ball Control,Balance,65,92,expensive
+Marauder,Ball Control,Reactions,70,99,cheap
+Marauder,Ball Control,Ball Control,70,96,expensive
+Marauder,Ball Control,Dribbling,70,92,most_expensive
+Marauder,Ball Control,Composure,65,92,expensive
+Marauder,Scoring,Att. Position,65,92,cheap
+Marauder,Scoring,Finishing,55,90,most_expensive
+Marauder,Scoring,Shot Power,65,92,expensive
+Marauder,Scoring,Long Shots,60,90,expensive
+Marauder,Scoring,Volleys,65,96,cheap
+Marauder,Scoring,Penalties,65,96,cheap
+Marauder,Passing,Vision,60,92,expensive
+Marauder,Passing,Crossing,75,99,cheap
+Marauder,Passing,FK Acc.,60,95,cheap
+Marauder,Passing,Short Pass,65,92,most_expensive
+Marauder,Passing,Long Pass,65,92,expensive
+Marauder,Passing,Curve,75,96,cheap
+Marauder,Defending,Interceptions,70,96,most_expensive
+Marauder,Defending,Heading Acc.,65,90,expensive
+Marauder,Defending,Def. Aware,70,96,expensive
+Marauder,Defending,Stand Tackle,70,96,most_expensive
+Marauder,Defending,Slide Tackle,75,96,cheap
+Marauder,Pace,Acceleration,75,95,most_expensive
+Marauder,Pace,Sprint Speed,75,95,expensive
+Marauder,Physical,Jumping,60,92,cheap
+Marauder,Physical,Strength,60,92,expensive
+Marauder,Physical,Stamina,75,96,cheapest
+Marauder,Physical,Aggression,72,96,cheap
+Boss,Ball Control,Agility,65,90,most_expensive
+Boss,Ball Control,Balance,75,90,expensive
+Boss,Ball Control,Reactions,60,99,cheap
+Boss,Ball Control,Ball Control,65,92,expensive
+Boss,Ball Control,Dribbling,60,88,most_expensive
+Boss,Ball Control,Composure,65,92,expensive
+Boss,Scoring,Att. Position,75,90,cheap
+Boss,Scoring,Finishing,45,82,most_expensive
+Boss,Scoring,Shot Power,70,96,expensive
+Boss,Scoring,Long Shots,60,85,expensive
+Boss,Scoring,Volleys,60,80,cheap
+Boss,Scoring,Penalties,65,92,cheap
+Boss,Passing,Vision,55,90,expensive
+Boss,Passing,Crossing,45,90,expensive
+Boss,Passing,FK Acc.,50,90,cheap
+Boss,Passing,Short Pass,65,92,most_expensive
+Boss,Passing,Long Pass,65,90,expensive
+Boss,Passing,Curve,50,75,cheap
+Boss,Defending,Interceptions,75,96,most_expensive
+Boss,Defending,Heading Acc.,75,99,cheap
+Boss,Defending,Def. Aware,75,96,expensive
+Boss,Defending,Stand Tackle,75,96,most_expensive
+Boss,Defending,Slide Tackle,75,99,expensive
+Boss,Pace,Acceleration,70,90,most_expensive
+Boss,Pace,Sprint Speed,70,90,most_expensive
+Boss,Physical,Jumping,75,99,cheapest
+Boss,Physical,Strength,75,99,cheap
+Boss,Physical,Stamina,70,92,cheap
+Boss,Physical,Aggression,75,99,cheapest
+Progressor,Ball Control,Agility,70,92,most_expensive
+Progressor,Ball Control,Balance,70,92,expensive
+Progressor,Ball Control,Reactions,65,99,cheap
+Progressor,Ball Control,Ball Control,70,96,cheap
+Progressor,Ball Control,Dribbling,65,92,most_expensive
+Progressor,Ball Control,Composure,75,96,cheap
+Progressor,Scoring,Att. Position,70,90,cheap
+Progressor,Scoring,Finishing,50,85,most_expensive
+Progressor,Scoring,Shot Power,65,92,expensive
+Progressor,Scoring,Long Shots,50,85,expensive
+Progressor,Scoring,Volleys,50,75,cheap
+Progressor,Scoring,Penalties,65,92,cheap
+Progressor,Passing,Vision,75,92,expensive
+Progressor,Passing,Crossing,50,92,expensive
+Progressor,Passing,FK Acc.,45,90,cheap
+Progressor,Passing,Short Pass,75,96,most_expensive
+Progressor,Passing,Long Pass,75,96,cheap
+Progressor,Passing,Curve,50,85,cheap
+Progressor,Defending,Interceptions,75,96,most_expensive
+Progressor,Defending,Heading Acc.,75,96,expensive
+Progressor,Defending,Def. Aware,75,99,cheap
+Progressor,Defending,Stand Tackle,75,99,most_expensive
+Progressor,Defending,Slide Tackle,75,96,expensive
+Progressor,Pace,Acceleration,70,92,most_expensive
+Progressor,Pace,Sprint Speed,72,92,most_expensive
+Progressor,Physical,Jumping,75,99,cheap
+Progressor,Physical,Strength,70,96,expensive
+Progressor,Physical,Stamina,65,92,cheap
+Progressor,Physical,Aggression,65,96,cheap
+Disruptor,Ball Control,Agility,68,92,most_expensive
+Disruptor,Ball Control,Balance,75,96,expensive
+Disruptor,Ball Control,Reactions,70,99,cheap
+Disruptor,Ball Control,Ball Control,65,92,expensive
+Disruptor,Ball Control,Dribbling,65,92,most_expensive
+Disruptor,Ball Control,Composure,70,92,expensive
+Disruptor,Scoring,Att. Position,70,90,cheap
+Disruptor,Scoring,Finishing,50,90,most_expensive
+Disruptor,Scoring,Shot Power,70,92,expensive
+Disruptor,Scoring,Long Shots,65,85,expensive
+Disruptor,Scoring,Volleys,65,90,cheap
+Disruptor,Scoring,Penalties,65,92,cheap
+Disruptor,Passing,Vision,65,90,expensive
+Disruptor,Passing,Crossing,65,96,expensive
+Disruptor,Passing,FK Acc.,50,95,cheap
+Disruptor,Passing,Short Pass,75,96,most_expensive
+Disruptor,Passing,Long Pass,70,92,expensive
+Disruptor,Passing,Curve,65,90,cheap
+Disruptor,Defending,Interceptions,75,92,most_expensive
+Disruptor,Defending,Heading Acc.,65,90,expensive
+Disruptor,Defending,Def. Aware,70,92,expensive
+Disruptor,Defending,Stand Tackle,70,92,expensive
+Disruptor,Defending,Slide Tackle,75,92,expensive
+Disruptor,Pace,Acceleration,75,92,expensive
+Disruptor,Pace,Sprint Speed,70,92,most_expensive
+Disruptor,Physical,Jumping,65,92,cheap
+Disruptor,Physical,Strength,75,96,expensive
+Disruptor,Physical,Stamina,75,99,cheapest
+Disruptor,Physical,Aggression,70,96,cheapest
+Recycler,Ball Control,Agility,68,92,most_expensive
+Recycler,Ball Control,Balance,75,92,expensive
+Recycler,Ball Control,Reactions,65,99,cheap
+Recycler,Ball Control,Ball Control,65,96,expensive
+Recycler,Ball Control,Dribbling,65,92,most_expensive
+Recycler,Ball Control,Composure,72,99,expensive
+Recycler,Scoring,Att. Position,70,90,cheap
+Recycler,Scoring,Finishing,55,90,most_expensive
+Recycler,Scoring,Shot Power,70,96,expensive
+Recycler,Scoring,Long Shots,65,96,expensive
+Recycler,Scoring,Volleys,65,90,cheap
+Recycler,Scoring,Penalties,65,92,cheap
+Recycler,Passing,Vision,75,96,expensive
+Recycler,Passing,Crossing,65,92,expensive
+Recycler,Passing,FK Acc.,50,99,cheap
+Recycler,Passing,Short Pass,70,96,expensive
+Recycler,Passing,Long Pass,75,96,expensive
+Recycler,Passing,Curve,65,90,cheap
+Recycler,Defending,Interceptions,75,99,expensive
+Recycler,Defending,Heading Acc.,60,90,expensive
+Recycler,Defending,Def. Aware,75,99,cheap
+Recycler,Defending,Stand Tackle,75,96,most_expensive
+Recycler,Defending,Slide Tackle,75,92,expensive
+Recycler,Pace,Acceleration,70,90,most_expensive
+Recycler,Pace,Sprint Speed,70,90,most_expensive
+Recycler,Physical,Jumping,65,90,cheap
+Recycler,Physical,Strength,72,96,cheap
+Recycler,Physical,Stamina,72,96,cheap
+Recycler,Physical,Aggression,75,96,cheap
+Maestro,Ball Control,Agility,75,99,expensive
+Maestro,Ball Control,Balance,70,96,expensive
+Maestro,Ball Control,Reactions,65,99,cheapest
+Maestro,Ball Control,Ball Control,75,99,cheap
+Maestro,Ball Control,Dribbling,65,96,most_expensive
+Maestro,Ball Control,Composure,75,99,expensive
+Maestro,Scoring,Att. Position,80,96,cheap
+Maestro,Scoring,Finishing,65,96,most_expensive
+Maestro,Scoring,Shot Power,70,96,expensive
+Maestro,Scoring,Long Shots,70,96,expensive
+Maestro,Scoring,Volleys,65,96,cheap
+Maestro,Scoring,Penalties,70,99,cheap
+Maestro,Passing,Vision,75,99,expensive
+Maestro,Passing,Crossing,75,92,expensive
+Maestro,Passing,FK Acc.,75,99,cheap
+Maestro,Passing,Short Pass,75,96,most_expensive
+Maestro,Passing,Long Pass,75,99,cheap
+Maestro,Passing,Curve,70,96,cheap
+Maestro,Defending,Interceptions,75,92,most_expensive
+Maestro,Defending,Heading Acc.,50,85,expensive
+Maestro,Defending,Def. Aware,65,90,expensive
+Maestro,Defending,Stand Tackle,72,90,most_expensive
+Maestro,Defending,Slide Tackle,50,90,expensive
+Maestro,Pace,Acceleration,70,90,most_expensive
+Maestro,Pace,Sprint Speed,65,90,most_expensive
+Maestro,Physical,Jumping,60,90,cheap
+Maestro,Physical,Strength,65,92,expensive
+Maestro,Physical,Stamina,65,92,cheap
+Maestro,Physical,Aggression,65,92,cheap
+Creator,Ball Control,Agility,72,99,most_expensive
+Creator,Ball Control,Balance,65,96,expensive
+Creator,Ball Control,Reactions,75,99,cheap
+Creator,Ball Control,Ball Control,75,96,expensive
+Creator,Ball Control,Dribbling,75,96,expensive
+Creator,Ball Control,Composure,72,96,expensive
+Creator,Scoring,Att. Position,80,99,cheap
+Creator,Scoring,Finishing,65,96,most_expensive
+Creator,Scoring,Shot Power,72,96,expensive
+Creator,Scoring,Long Shots,72,99,cheap
+Creator,Scoring,Volleys,72,96,cheap
+Creator,Scoring,Penalties,75,99,cheap
+Creator,Passing,Vision,75,99,cheap
+Creator,Passing,Crossing,75,96,expensive
+Creator,Passing,FK Acc.,75,99,cheap
+Creator,Passing,Short Pass,75,96,most_expensive
+Creator,Passing,Long Pass,75,96,expensive
+Creator,Passing,Curve,75,99,cheapest
+Creator,Defending,Interceptions,55,85,most_expensive
+Creator,Defending,Heading Acc.,50,85,expensive
+Creator,Defending,Def. Aware,50,85,expensive
+Creator,Defending,Stand Tackle,65,90,most_expensive
+Creator,Defending,Slide Tackle,50,90,expensive
+Creator,Pace,Acceleration,70,92,most_expensive
+Creator,Pace,Sprint Speed,65,92,most_expensive
+Creator,Physical,Jumping,60,90,cheap
+Creator,Physical,Strength,65,92,expensive
+Creator,Physical,Stamina,65,92,cheap
+Creator,Physical,Aggression,55,92,cheap
+Spark,Ball Control,Agility,75,99,expensive
+Spark,Ball Control,Balance,75,96,expensive
+Spark,Ball Control,Reactions,75,99,cheap
+Spark,Ball Control,Ball Control,75,96,expensive
+Spark,Ball Control,Dribbling,75,99,expensive
+Spark,Ball Control,Composure,72,96,expensive
+Spark,Scoring,Att. Position,80,96,cheap
+Spark,Scoring,Finishing,65,96,most_expensive
+Spark,Scoring,Shot Power,65,92,expensive
+Spark,Scoring,Long Shots,65,92,expensive
+Spark,Scoring,Volleys,72,96,cheap
+Spark,Scoring,Penalties,75,99,cheap
+Spark,Passing,Vision,75,96,cheap
+Spark,Passing,Crossing,75,99,expensive
+Spark,Passing,FK Acc.,65,99,cheap
+Spark,Passing,Short Pass,75,96,most_expensive
+Spark,Passing,Long Pass,65,92,expensive
+Spark,Passing,Curve,75,96,cheap
+Spark,Defending,Interceptions,55,85,most_expensive
+Spark,Defending,Heading Acc.,50,85,expensive
+Spark,Defending,Def. Aware,50,85,expensive
+Spark,Defending,Stand Tackle,55,80,most_expensive
+Spark,Defending,Slide Tackle,45,75,expensive
+Spark,Pace,Acceleration,75,99,most_expensive
+Spark,Pace,Sprint Speed,75,95,expensive
+Spark,Physical,Jumping,55,85,cheap
+Spark,Physical,Strength,65,90,expensive
+Spark,Physical,Stamina,65,92,cheap
+Spark,Physical,Aggression,50,92,cheap
+Magician,Ball Control,Agility,72,99,most_expensive
+Magician,Ball Control,Balance,75,99,expensive
+Magician,Ball Control,Reactions,75,99,cheap
+Magician,Ball Control,Ball Control,75,96,cheap
+Magician,Ball Control,Dribbling,75,96,most_expensive
+Magician,Ball Control,Composure,72,96,expensive
+Magician,Scoring,Att. Position,80,96,cheap
+Magician,Scoring,Finishing,75,99,most_expensive
+Magician,Scoring,Shot Power,70,92,expensive
+Magician,Scoring,Long Shots,65,96,expensive
+Magician,Scoring,Volleys,72,96,cheap
+Magician,Scoring,Penalties,75,99,cheap
+Magician,Passing,Vision,75,96,expensive
+Magician,Passing,Crossing,65,92,expensive
+Magician,Passing,FK Acc.,65,99,cheap
+Magician,Passing,Short Pass,75,96,expensive
+Magician,Passing,Long Pass,50,92,expensive
+Magician,Passing,Curve,75,99,cheapest
+Magician,Defending,Interceptions,50,82,most_expensive
+Magician,Defending,Heading Acc.,65,85,expensive
+Magician,Defending,Def. Aware,45,82,expensive
+Magician,Defending,Stand Tackle,40,75,most_expensive
+Magician,Defending,Slide Tackle,40,75,expensive
+Magician,Pace,Acceleration,75,95,expensive
+Magician,Pace,Sprint Speed,70,95,most_expensive
+Magician,Physical,Jumping,60,85,cheap
+Magician,Physical,Strength,65,90,expensive
+Magician,Physical,Stamina,65,92,cheap
+Magician,Physical,Aggression,55,92,cheap
+Finisher,Ball Control,Agility,72,99,most_expensive
+Finisher,Ball Control,Balance,75,96,expensive
+Finisher,Ball Control,Reactions,75,99,cheapest
+Finisher,Ball Control,Ball Control,75,96,expensive
+Finisher,Ball Control,Dribbling,70,96,most_expensive
+Finisher,Ball Control,Composure,75,99,cheap
+Finisher,Scoring,Att. Position,80,99,cheap
+Finisher,Scoring,Finishing,75,99,expensive
+Finisher,Scoring,Shot Power,75,99,expensive
+Finisher,Scoring,Long Shots,60,96,expensive
+Finisher,Scoring,Volleys,75,99,cheapest
+Finisher,Scoring,Penalties,75,99,cheap
+Finisher,Passing,Vision,65,92,expensive
+Finisher,Passing,Crossing,55,92,expensive
+Finisher,Passing,FK Acc.,65,99,cheap
+Finisher,Passing,Short Pass,70,92,most_expensive
+Finisher,Passing,Long Pass,50,92,expensive
+Finisher,Passing,Curve,70,96,cheap
+Finisher,Defending,Interceptions,60,85,most_expensive
+Finisher,Defending,Heading Acc.,75,96,expensive
+Finisher,Defending,Def. Aware,55,85,expensive
+Finisher,Defending,Stand Tackle,50,75,most_expensive
+Finisher,Defending,Slide Tackle,40,75,expensive
+Finisher,Pace,Acceleration,75,95,most_expensive
+Finisher,Pace,Sprint Speed,70,95,most_expensive
+Finisher,Physical,Jumping,65,92,cheap
+Finisher,Physical,Strength,70,92,expensive
+Finisher,Physical,Stamina,65,92,cheap
+Finisher,Physical,Aggression,65,96,cheap
+Target,Ball Control,Agility,70,92,most_expensive
+Target,Ball Control,Balance,75,92,cheap
+Target,Ball Control,Reactions,75,99,cheap
+Target,Ball Control,Ball Control,70,92,expensive
+Target,Ball Control,Dribbling,70,92,most_expensive
+Target,Ball Control,Composure,72,96,expensive
+Target,Scoring,Att. Position,80,96,cheap
+Target,Scoring,Finishing,72,96,most_expensive
+Target,Scoring,Shot Power,75,99,expensive
+Target,Scoring,Long Shots,65,96,expensive
+Target,Scoring,Volleys,72,96,cheap
+Target,Scoring,Penalties,75,99,cheap
+Target,Passing,Vision,65,92,expensive
+Target,Passing,Crossing,50,90,expensive
+Target,Passing,FK Acc.,65,99,cheap
+Target,Passing,Short Pass,75,96,most_expensive
+Target,Passing,Long Pass,50,92,expensive
+Target,Passing,Curve,55,90,cheap
+Target,Defending,Interceptions,50,82,most_expensive
+Target,Defending,Heading Acc.,75,99,cheap
+Target,Defending,Def. Aware,50,82,expensive
+Target,Defending,Stand Tackle,45,75,most_expensive
+Target,Defending,Slide Tackle,40,75,expensive
+Target,Pace,Acceleration,70,90,most_expensive
+Target,Pace,Sprint Speed,65,92,most_expensive
+Target,Physical,Jumping,75,96,cheapest
+Target,Physical,Strength,75,99,cheap
+Target,Physical,Stamina,60,92,cheap
+Target,Physical,Aggression,65,92,cheap

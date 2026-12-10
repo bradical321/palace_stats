@@ -1,0 +1,31 @@
+playstyle,requirements
+Acrobatic,Agility=80; Reactions=80; Volleys=75
+Chip Shot,Reactions=75; Composure=80; Ball Control=80
+Dead Ball,Crossing=80; FK Acc.=75; Shot Power=80
+Finesse Shot,Vision=80; Finishing=75; Curve=80
+Gamechanger,Composure=80; Finishing=75; Curve=80
+Low Driven Shot,Composure=80; Finishing=75; Shot Power=80
+Power Shot,Finishing=80; Shot Power=75; Long Shots=80
+Precision Header,Jumping=80; Aggression=80; Heading Acc.=75
+Incisive Pass,Vision=75; Long Pass=80; Curve=80
+Inventive,Composure=80; Long Pass=75; Curve=80
+Long Ball Pass,Vision=85; Long Pass=80
+Pinged Pass,Long Pass=85; Short Pass=80
+Tiki Taka,Reactions=80; Ball Control=80; Short Pass=75
+Whipped Pass,Crossing=80; Long Pass=75
+Aerial Fortress,Jumping=75; Heading Acc.=75
+Anticipate,Balance=80; Def. Aware=75; Stand Tackle=80
+Block,Agility=80; Strength=75; Reactions=80
+Intercept,Aggression=80; Interceptions=80
+Jockey,Agility=75; Def. Aware=80; Stand Tackle=80
+Slide Tackle,Aggression=80; Slide Tackle=75
+First Touch,Composure=80; Ball Control=75
+Press Proven,Strength=75; Composure=80; Ball Control=80
+Rapid,Acceleration=75; Sprint Speed=80; Dribbling=80
+Technical,Balance=80; Ball Control=75; Dribbling=80
+Trickster,Acceleration=80; Agility=75; Dribbling=80
+Bruiser,Strength=75; Aggression=80; Def. Aware=80
+Enforcer,Balance=80; Strength=75; Ball Control=80
+Long Throw,Strength=80; Vision=75
+Quick Step,Acceleration=75; Sprint Speed=80; Stamina=80
+Relentless,Agility=80; Stamina=80

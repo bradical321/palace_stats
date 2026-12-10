@@ -21,3 +21,7 @@ secrets.toml
 .RData
 .Rhistory
 .Rproj.user/
+
+# Build planner game data is source, not user data: keep it in git
+!build_planner/builder_data/*.csv
+!build_planner/builder_data/*.json
