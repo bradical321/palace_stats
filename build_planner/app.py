@@ -22,19 +22,33 @@ for _name in ("storage", "builder", "profiles", "board"):
             st.cache_resource.clear()
 
 import builder as B  # noqa: E402
-import profiles as P
-from board import attribute_board, board_data
+import board as _board_mod  # noqa: E402
+import profiles as P  # noqa: E402
+
+# If Streamlit re-imported builder on its own (it does on file change), modules
+# that imported the old copy still point at it. Bring them onto the same one.
+for _dep in (P, _board_mod):
+    if getattr(_dep, "B", B) is not B:
+        importlib.reload(_dep)
+from board import attribute_board, board_data  # noqa: E402
 from storage import _setting, get_storage
 
 st.set_page_config(page_title="Clubs Archetype Optimizer", page_icon="🛠️", layout="wide")
 
 
 @st.cache_resource
-def _rules():
+def _rules(engine_version: float, data_version: float):
+    # The versions are part of the cache key: new engine code or data files
+    # after a deploy mean new archetype objects, not ones left over from before.
     return B.load_rules(), B.load_roles()
 
 
-RULES, ROLES = _rules()
+def _data_version() -> float:
+    d = B.DATA_DIR
+    return max(os.path.getmtime(os.path.join(d, f)) for f in os.listdir(d))
+
+
+RULES, ROLES = _rules(B._LOADED_MTIME, _data_version())
 ARCHS = list(RULES.archetypes)
 STORAGE = get_storage()
 ss = st.session_state
@@ -51,10 +65,11 @@ ss.setdefault("profile", None)
 
 @st.cache_data(show_spinner=False)
 def _club_facilities(_v: int):
-    return P.load_club_facilities(STORAGE)
+    f = P.load_club_facilities(STORAGE)
+    return dict(f.attributes), list(f.playstyles)  # plain data: safe across code reloads
 
 
-CLUB_FAC = _club_facilities(ss["fac_ver"])
+CLUB_FAC = B.Facilities(*_club_facilities(ss["fac_ver"]))
 
 
 MASTERY_BRACKETS = {0: "Under 10", 10: "10–29", 30: "30–54", 55: "55+"}

@@ -40,6 +40,12 @@ CSS = """
        background:transparent; color:inherit; cursor:pointer; font-size:16px; line-height:1; padding:0; }
 .btn:hover { background:rgba(128,128,128,.2); }
 .btn:disabled { opacity:.3; cursor:default; }
+.btn { position:relative; }
+.btn.cant { color:rgba(128,128,128,.55); border-style:dashed; border-color:rgba(128,128,128,.35); }
+.btn[data-tip]:hover::after { content:attr(data-tip); position:absolute; bottom:calc(100% + 6px); left:50%;
+  transform:translateX(-50%); white-space:nowrap; background:#111827; color:#f9fafb; border:1px solid #374151;
+  font-size:.8rem; font-weight:600; padding:3px 7px; border-radius:5px; pointer-events:none; z-index:10; }
+.btn.cant[data-tip]:hover::after { color:#fca5a5; }
 .val { width:34px; text-align:right; font-weight:700; font-size:1.1rem; font-variant-numeric:tabular-nums; }
 .track { position:relative; height:16px; margin-top:6px; border-radius:4px; cursor:pointer;
          background:rgba(128,128,128,.18); touch-action:none; }
@@ -94,6 +100,11 @@ export default function(component) {
     const left = data.budget - spent();
     ap.textContent = `AP left ${left.toLocaleString()} / ${data.budget.toLocaleString()}`;
     ap.classList.toggle('over', left < 0);
+    // Fade every + that costs more than what's left.
+    for (const b of root.querySelectorAll('.btn.plus')) {
+      const c = Number(b.dataset.cost || 0);
+      b.classList.toggle('cant', !b.disabled && c > left);
+    }
   };
 
   let timer = null;
@@ -125,6 +136,11 @@ export default function(component) {
     r.val.textContent = finalOf(n);
     r.minus.disabled = b <= a.start;
     r.plus.disabled = b >= a.cap;
+    // Hover tips: what the next point costs / what removing the last one gives back.
+    const kb = bought[n] || 0;
+    if (b < a.cap) { const c = a.costs[kb + 1] - a.costs[kb]; r.plus.dataset.cost = c; r.plus.dataset.tip = `+${c} AP`; }
+    else { r.plus.dataset.cost = 0; r.plus.dataset.tip = 'at cap'; }
+    if (kb > 0) r.minus.dataset.tip = `−${a.costs[kb] - a.costs[kb - 1]} AP`; else delete r.minus.dataset.tip;
     const k = bought[n] || 0;
     const next = b < a.cap ? `${a.costs[k + 1] - a.costs[k]} AP` : 'at cap';
     const bon = [['mastery','mastery'],['facilities','facilities'],['body','body']]
@@ -193,6 +209,10 @@ export default function(component) {
         const nextCost = v < st.max ? `next ★ ${st.costs[v + 1 - st.start] - st.costs[v - st.start]} AP` : 'maxed';
         note.textContent = `${nextCost} · spent ${st.costs[v - st.start]} AP` + (st.max < 5 ? ` · max ${st.max}★` : '');
         minus.disabled = v <= st.start; plus.disabled = v >= st.max;
+        const i = v - st.start;
+        if (v < st.max) { const c = st.costs[i + 1] - st.costs[i]; plus.dataset.cost = c; plus.dataset.tip = `+${c} AP`; }
+        else { plus.dataset.cost = 0; plus.dataset.tip = 'maxed'; }
+        if (i > 0) minus.dataset.tip = `−${st.costs[i] - st.costs[i - 1]} AP`; else delete minus.dataset.tip;
       };
       minus.onclick = () => { const v = stars[n] || st.start; if (v > st.start) { stars[n] = v - 1; draw(); drawAp(); commit(false); } };
       plus.onclick  = () => { const v = stars[n] || st.start; if (v < st.max) { stars[n] = v + 1; draw(); drawAp(); commit(false); } };
