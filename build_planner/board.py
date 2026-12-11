@@ -17,6 +17,8 @@ _LOADED_MTIME = os.path.getmtime(__file__)  # app.py reloads this module when th
 # In-game column layout.
 COLUMNS = [["Ball Control", "Pace"], ["Scoring", "Physical"], ["Passing"], ["Defending"]]
 SCALE_MIN = 30
+# Colour of each attribute's number by rating (lowest value of the band, colour), best first.
+RATING_BANDS = [[90, "#3b82f6"], [80, "#22c55e"], [70, "#eab308"], [60, "#f97316"], [0, "#ef4444"]]
 
 CSS = """
 :host { display:block; }
@@ -46,7 +48,8 @@ CSS = """
   transform:translateX(-50%); white-space:nowrap; background:#111827; color:#f9fafb; border:1px solid #374151;
   font-size:.8rem; font-weight:600; padding:3px 7px; border-radius:5px; pointer-events:none; z-index:10; }
 .btn.cant[data-tip]:hover::after { color:#fca5a5; }
-.val { width:34px; text-align:right; font-weight:700; font-size:1.1rem; font-variant-numeric:tabular-nums; }
+.val { min-width:38px; text-align:center; font-weight:800; font-size:1.05rem; font-variant-numeric:tabular-nums;
+       padding:1px 6px; border-radius:6px; color:#0b0f19; background:rgba(128,128,128,.4); }
 .track { position:relative; height:16px; margin-top:6px; border-radius:4px; cursor:pointer;
          background:rgba(128,128,128,.18); touch-action:none; }
 .seg { position:absolute; top:0; bottom:0; }
@@ -54,10 +57,10 @@ CSS = """
           background:repeating-linear-gradient(135deg, rgba(128,128,128,.28) 0 3px, transparent 3px 6px); }
 .cap { position:absolute; top:-4px; bottom:-4px; width:3px; background:var(--st-text-color, #fafafa); opacity:.7; }
 .base { background:rgba(160,160,160,.55); border-radius:4px 0 0 4px; }
-.bought { background:#3b82f6; }
+.bought { background:#14b8a6; }
 .mastery { background:#a855f7; }
-.facilities { background:#22c55e; }
-.bodyup { background:#f59e0b; }
+.facilities { background:#ec4899; }
+.bodyup { background:#bef264; }
 .starline { display:flex; align-items:baseline; gap:10px; margin-top:3px; flex-wrap:wrap; }
 .stars { letter-spacing:2px; font-size:1.35rem; color:#facc15; line-height:1; }
 .stars .off { color:rgba(128,128,128,.45); }
@@ -87,6 +90,9 @@ export default function(component) {
   const stars = Object.assign({}, data.star_vals || {});
   const spent = () => Object.keys(A).reduce((s, n) => s + A[n].costs[bought[n] || 0], 0)
     + Object.keys(S).reduce((s, n) => s + S[n].costs[(stars[n] || S[n].start) - S[n].start], 0);
+  // Rating pill behind the number: same colour scale as the priority meters.
+  const BANDS = data.bands || [];
+  const rateColor = v => (BANDS.find(b => v >= b[0]) || [0, ''])[1];
   const finalOf = n => {
     const a = A[n], b = a.start + (bought[n] || 0);
     return Math.min(99, b + a.bonus.mastery + a.bonus.facilities + a.bonus.body);
@@ -147,7 +153,9 @@ export default function(component) {
     }
     r.track.innerHTML = segs;
     if (r.marks) r.marks.innerHTML = mk.map(m => `<span class="${b >= m.v ? 'ok' : 'todo'}">◆ ${m.label} ${m.v}</span>`).join(' · ');
-    r.val.textContent = finalOf(n);
+    const fv = finalOf(n);
+    r.val.textContent = fv;
+    r.val.style.background = rateColor(fv);
     r.minus.disabled = b <= a.start;
     r.plus.disabled = b >= a.cap;
     // Hover tips: what the next point costs / what removing the last one gives back.
@@ -273,7 +281,7 @@ def board_data(rules: B.Rules, arch: B.Archetype, profile: B.Profile, height: in
     return {
         "attrs": attrs, "bought": bought, "budget": budget, "scale_min": SCALE_MIN,
         "columns": [[[g, groups[g]] for g in col] for col in COLUMNS],
-        "stars": star_info, "star_vals": star_vals, "marks": marks or {},
+        "stars": star_info, "star_vals": star_vals, "marks": marks or {}, "bands": RATING_BANDS,
         "stars_column": next(i for i, col in enumerate(COLUMNS) if "Defending" in col),
     }
 
