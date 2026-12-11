@@ -388,9 +388,10 @@ with st.expander("⚡ Optimizer: plan a level-70 build", expanded=not ss["bought
                                     "This puts them back to the role's suggestion.")
 
     st.markdown("**Priorities** · Off = no points · Medium = 75+ · High = 80+ · Very high = 84+ · "
-                "**Max** = the group's key stats as high as they'll go (pace up to 97+), the rest 87+")
-    st.caption("Click a bar to set each group. Stamina, Slide Tackle, Heading, Jumping, Crossing and Curve "
-               "are treated as lower priority and get leftover points.")
+                "**Max** = the group's key stats pushed hard (pace up to 97+), the rest 87+")
+    st.caption("Click a bar to set each group. Nothing but pace goes past 95. Slide Tackle, Heading, Jumping "
+               "and Crossing are lower priority and get leftover points. Stamina is at least 75 "
+               "(midfielders: up to 85 with Physical).")
     priorities = {cat: LEVELS.index(ss[_pr_key(cat)]) for cat in CATS}
     descr = {}
     for cat in CATS:

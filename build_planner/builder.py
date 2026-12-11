@@ -601,7 +601,8 @@ def reachable_playstyles(rules: Rules, archetype: str, pool: list[str]) -> list[
             and all(v <= arch.attrs[a].cap for a, v in rules.playstyles[p].items())]
 
 
-def priority_settings(roles: dict, priorities: dict[str, int], extra: dict[str, int] | None = None):
+def priority_settings(roles: dict, priorities: dict[str, int], extra: dict[str, int] | None = None,
+                      archetype: str | None = None):
     """Slider positions -> (floors, weights, full_value_to, tags) per attribute.
 
     key stats: the ones people push hard; at Max their minimum is the stat's own
@@ -612,10 +613,13 @@ def priority_settings(roles: dict, priorities: dict[str, int], extra: dict[str, 
     """
     floors, weights, full_to, tags = {}, {}, {}, {}
     light_cfg = roles.get("light", {"weight_factor": 0.5, "full_value_to_max": 84})
+    # Some archetypes aim higher at Max (e.g. strikers' Finishing 95 instead of 93).
+    key_override = roles.get("max_targets_by_archetype", {}).get(archetype or "", {})
     for cat, g in roles["categories"].items():
         lv = int(priorities.get(cat, 0))
         L = roles["levels"][lv]
         for a, target in g["key"].items():
+            target = key_override.get(a, target)
             weights[a] = L["key_weight"]
             kf = target if L["key_floor"] == "stat" else L["key_floor"]
             if kf is not None:
@@ -633,6 +637,20 @@ def priority_settings(roles: dict, priorities: dict[str, int], extra: dict[str, 
             weights[a] = L["weight"] * light_cfg["weight_factor"]
             full_to[a] = min(L["full_value_to"] - 10, light_cfg["full_value_to_max"])
             tags[a] = (lv, "light")
+    # Baseline minimums (Stamina 75) on every build: a floor only, no extra share of spare AP.
+    for a, v in roles.get("baseline", {}).items():
+        if floors.get(a, 0) < v:
+            floors[a] = v
+            full_to[a] = max(full_to.get(a, 0), v)
+            tags[a] = (max(tags.get(a, (0,))[0], 2), tags.get(a, (0, "core"))[1] if a in tags else "core")
+    # Minimums that follow a slider for some archetypes (midfielders' Stamina 75 -> 85).
+    for a, sc in roles.get("scaled_minimums", {}).items():
+        if archetype in sc.get("archetypes", []):
+            v = sc["levels"][int(priorities.get(sc["group"], 0))]
+            if floors.get(a, 0) < v:
+                floors[a] = v
+                full_to[a] = max(full_to.get(a, 0), v)
+                tags[a] = (max(tags.get(a, (0,))[0], 2), tags.get(a, (0, "core"))[1])
     for a, v in (extra or {}).items():
         floors[a] = max(floors.get(a, 0), v)
         weights[a] = max(weights.get(a, 0), 0.8)
@@ -671,16 +689,20 @@ def optimize_priorities(rules: Rules, profile: Profile, roles: dict, archetype: 
     """
     arch = rules.archetypes[archetype]
     rng = random.Random(seed)
-    floors, weights, full_to, tags = priority_settings(roles, priorities, extra)
+    floors, weights, full_to, tags = priority_settings(roles, priorities, extra, archetype)
     level_of = {a: t[0] for a, t in tags.items()}
     if specialization and specialization not in arch.specializations:
         specialization = None
 
     mastery = mastery_bonus(rules, profile.archetype_levels)
     body = body_shift(arch, height, weight)
+    lim = roles.get("limits", {})
+    max_final, no_limit = lim.get("max_final", MAX_VALUE), set(lim.get("no_limit", []))
+
     def reach(a):
-        return min(MAX_VALUE, arch.attrs[a].cap + body.get(a, 0) + mastery.get(a, 0)
-                   + profile.facilities.attributes.get(a, 0))
+        top = min(MAX_VALUE, arch.attrs[a].cap + body.get(a, 0) + mastery.get(a, 0)
+                  + profile.facilities.attributes.get(a, 0))
+        return top if a in no_limit else min(top, max_final)
 
     spikes: list[str] = []
     if seed is not None:
@@ -714,6 +736,14 @@ def optimize_priorities(rules: Rules, profile: Profile, roles: dict, archetype: 
 
     # Easing order when it doesn't fit: core minimums from the lowest slider up,
     # then key minimums the same way, and only then the Max targets (pace 97 etc).
+    # Leftover AP: light stats stop at their full value; nothing but pace goes past max_final.
+    ceiling = {a: max_final for a in arch.attrs if a not in no_limit}
+    # Lower-priority stats (Stamina, Jumping, ...) stop at their minimum / full value, even
+    # when a role target set it: a Stamina 85 target means 85, not 85 plus leftovers.
+    light_names = {a for g in roles["categories"].values() for a in g["light"]}
+    for a in light_names:
+        if a in ceiling and a in full_to:
+            ceiling[a] = min(ceiling[a], max(full_to[a], floors.get(a, 0)))
     steps = ([("core", lv) for lv in (2, 3, 4, 5) for _ in range(2)]
              + [("key", lv) for lv in (2, 3, 4) for _ in range(2)]
              + [("key", 5)] * 4 + [("acc", None), ("spec", None)])
@@ -724,7 +754,7 @@ def optimize_priorities(rules: Rules, profile: Profile, roles: dict, archetype: 
         req = OptimizeRequest(archetype, height, weight, playstyles=ps, specialization=specialization,
                               final_targets=floors, weights=weights, accelerate=accelerate,
                               full_value_to=full_to, stars=dict(stars or {}),
-                              spare_ceiling={a: full_to[a] for a, t in tags.items() if t[1] == "light"})
+                              spare_ceiling=ceiling)
         out = optimize(rules, profile, req)
         if out.feasible:
             break

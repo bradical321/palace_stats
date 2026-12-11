@@ -24,15 +24,15 @@
     },
     "Passing": {
       "key": {
-        "Vision": 93
+        "Vision": 90,
+        "Short Pass": 90,
+        "Long Pass": 90
       },
       "core": [
-        "Short Pass",
-        "Long Pass"
+        "Curve"
       ],
       "light": [
-        "Crossing",
-        "Curve"
+        "Crossing"
       ]
     },
     "Shooting": {
@@ -47,12 +47,11 @@
     },
     "Defending": {
       "key": {
-        "Def. Aware": 92,
-        "Stand Tackle": 92
+        "Def. Aware": 90,
+        "Stand Tackle": 90,
+        "Interceptions": 90
       },
-      "core": [
-        "Interceptions"
-      ],
+      "core": [],
       "light": [
         "Slide Tackle",
         "Heading Acc."
@@ -123,7 +122,7 @@
       "key_floor": "stat",
       "weight": 1.0,
       "key_weight": 1.6,
-      "full_value_to": 90,
+      "full_value_to": 93,
       "key_full_value_to": "stat"
     }
   ],
@@ -620,7 +619,8 @@
           "Physical": 0
         },
         "extra": {
-          "Crossing": 85
+          "Crossing": 85,
+          "Dribbling": 92
         },
         "body": [
           175,
@@ -645,7 +645,9 @@
           "Defending": 0,
           "Physical": 0
         },
-        "extra": {},
+        "extra": {
+          "Dribbling": 90
+        },
         "body": [
           175,
           65
@@ -672,7 +674,9 @@
           "Defending": 0,
           "Physical": 0
         },
-        "extra": {},
+        "extra": {
+          "Dribbling": 92
+        },
         "body": [
           173,
           70
@@ -823,5 +827,56 @@
   "light": {
     "weight_factor": 0.25,
     "full_value_to_max": 80
+  },
+  "limits": {
+    "max_final": 95,
+    "no_limit": [
+      "Acceleration",
+      "Sprint Speed"
+    ],
+    "_about": "No stat goes past max_final (final value) except no_limit ones; baseline = minimums on every build"
+  },
+  "baseline": {
+    "Stamina": 75
+  },
+  "max_targets_by_archetype": {
+    "_about": "Max targets for key stats that differ by archetype (otherwise the category's number)",
+    "Finisher": {
+      "Finishing": 95,
+      "Shot Power": 95
+    },
+    "Magician": {
+      "Finishing": 95,
+      "Shot Power": 95
+    },
+    "Target": {
+      "Finishing": 95,
+      "Shot Power": 95
+    },
+    "Spark": {
+      "Finishing": 95,
+      "Shot Power": 95
+    }
+  },
+  "scaled_minimums": {
+    "Stamina": {
+      "group": "Physical",
+      "levels": [
+        75,
+        75,
+        78,
+        80,
+        83,
+        85
+      ],
+      "archetypes": [
+        "Marauder",
+        "Disruptor",
+        "Recycler",
+        "Maestro",
+        "Creator"
+      ],
+      "_about": "Midfielders: Stamina minimum by Physical level (Off..Max); never past it unless a role target asks"
+    }
   }
 }
