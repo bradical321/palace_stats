@@ -645,7 +645,7 @@ def priority_settings(roles: dict, priorities: dict[str, int], extra: dict[str, 
             tags[a] = (max(tags.get(a, (0,))[0], 2), tags.get(a, (0, "core"))[1] if a in tags else "core")
     # Minimums that follow a slider for some archetypes (midfielders' Stamina 75 -> 85).
     for a, sc in roles.get("scaled_minimums", {}).items():
-        if archetype in sc.get("archetypes", []):
+        if sc.get("archetypes") == "all" or archetype in sc.get("archetypes", []):
             v = sc["levels"][int(priorities.get(sc["group"], 0))]
             if floors.get(a, 0) < v:
                 floors[a] = v
@@ -750,6 +750,8 @@ def optimize_priorities(rules: Rules, profile: Profile, roles: dict, archetype: 
     relaxed: list[str] = []
     ps = list(playstyles)
     names = level_names(roles)
+    # Minimums that easing never goes below (pace 90): other stats give way first.
+    protect = {a: min(floors[a], v) for a, v in roles.get("protected_minimums", {}).items() if a in floors}
     while True:
         req = OptimizeRequest(archetype, height, weight, playstyles=ps, specialization=specialization,
                               final_targets=floors, weights=weights, accelerate=accelerate,
@@ -773,6 +775,7 @@ def optimize_priorities(rules: Rules, profile: Profile, roles: dict, archetype: 
             if kind in ("core", "key"):
                 hit = [a for a in floors if tags.get(a, (None, None)) == (lv, kind)
                        or (kind == "core" and tags.get(a, (None, None))[0] == lv and tags[a][1] == "extra")]
+                hit = [a for a in hit if floors[a] - 2 >= protect.get(a, 0)]
                 if hit:
                     floors = {a: (v - 2 if a in hit else v) for a, v in floors.items()}
                     step = f"{names[lv]} {'top stats' if kind == 'key' else 'minimums'} -2"

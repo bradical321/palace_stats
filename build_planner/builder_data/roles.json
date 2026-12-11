@@ -148,7 +148,7 @@
           75
         ],
         "accelerate": null,
-        "specialization": "Speedster",
+        "specialization": null,
         "playstyles": [
           "Rapid",
           "Jockey",
@@ -222,7 +222,7 @@
         "priorities": {
           "Pace": 4,
           "Ball Control": 3,
-          "Passing": 1,
+          "Passing": 2,
           "Shooting": 0,
           "Defending": 5,
           "Physical": 5
@@ -250,7 +250,7 @@
         "priorities": {
           "Pace": 5,
           "Ball Control": 3,
-          "Passing": 1,
+          "Passing": 3,
           "Shooting": 0,
           "Defending": 5,
           "Physical": 4
@@ -277,7 +277,7 @@
         "priorities": {
           "Pace": 3,
           "Ball Control": 3,
-          "Passing": 1,
+          "Passing": 2,
           "Shooting": 0,
           "Defending": 5,
           "Physical": 5
@@ -306,8 +306,8 @@
         "source": "proclubshq CB builds; dexerto defenders",
         "priorities": {
           "Pace": 4,
-          "Ball Control": 4,
-          "Passing": 4,
+          "Ball Control": 3,
+          "Passing": 5,
           "Shooting": 0,
           "Defending": 5,
           "Physical": 3
@@ -320,7 +320,7 @@
           80
         ],
         "accelerate": "Lengthy",
-        "specialization": "Janitor",
+        "specialization": "Progressor+",
         "playstyles": [
           "Intercept",
           "Pinged Pass",
@@ -335,7 +335,7 @@
         "priorities": {
           "Pace": 5,
           "Ball Control": 3,
-          "Passing": 3,
+          "Passing": 4,
           "Shooting": 0,
           "Defending": 5,
           "Physical": 3
@@ -420,8 +420,8 @@
         "source": "realsport101 CDM; dexerto midfielders",
         "priorities": {
           "Pace": 4,
-          "Ball Control": 5,
-          "Passing": 5,
+          "Ball Control": 3,
+          "Passing": 4,
           "Shooting": 0,
           "Defending": 5,
           "Physical": 3
@@ -448,7 +448,7 @@
           "Pace": 4,
           "Ball Control": 4,
           "Passing": 4,
-          "Shooting": 4,
+          "Shooting": 3,
           "Defending": 3,
           "Physical": 3
         },
@@ -695,7 +695,7 @@
         "source": "proclubshq Harry Kane build",
         "priorities": {
           "Pace": 4,
-          "Ball Control": 5,
+          "Ball Control": 4,
           "Passing": 3,
           "Shooting": 5,
           "Defending": 0,
@@ -722,8 +722,8 @@
         "source": "realsport101 striker; proclubshq height/weight data",
         "priorities": {
           "Pace": 5,
-          "Ball Control": 5,
-          "Passing": 2,
+          "Ball Control": 4,
+          "Passing": 1,
           "Shooting": 5,
           "Defending": 0,
           "Physical": 1
@@ -746,7 +746,7 @@
         "role": "Complete forward",
         "priorities": {
           "Pace": 4,
-          "Ball Control": 5,
+          "Ball Control": 4,
           "Passing": 3,
           "Shooting": 5,
           "Defending": 0,
@@ -773,7 +773,7 @@
         "source": "realsport101 striker; proclubshq height/weight data",
         "priorities": {
           "Pace": 3,
-          "Ball Control": 4,
+          "Ball Control": 3,
           "Passing": 1,
           "Shooting": 5,
           "Defending": 0,
@@ -788,7 +788,7 @@
           86
         ],
         "accelerate": "Lengthy",
-        "specialization": "Target+",
+        "specialization": null,
         "playstyles": [
           "Aerial Fortress",
           "Power Shot",
@@ -800,7 +800,7 @@
         "role": "Power forward",
         "priorities": {
           "Pace": 4,
-          "Ball Control": 4,
+          "Ball Control": 3,
           "Passing": 2,
           "Shooting": 5,
           "Defending": 0,
@@ -877,6 +877,34 @@
         "Creator"
       ],
       "_about": "Midfielders: Stamina minimum by Physical level (Off..Max); never past it unless a role target asks"
+    },
+    "Acceleration": {
+      "group": "Pace",
+      "levels": [
+        0,
+        0,
+        88,
+        90,
+        92,
+        97
+      ],
+      "archetypes": "all"
+    },
+    "Sprint Speed": {
+      "group": "Pace",
+      "levels": [
+        0,
+        0,
+        88,
+        90,
+        92,
+        97
+      ],
+      "archetypes": "all"
     }
+  },
+  "protected_minimums": {
+    "Acceleration": 90,
+    "Sprint Speed": 90
   }
 }
