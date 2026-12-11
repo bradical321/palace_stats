@@ -18,6 +18,12 @@ Verified 2026-12-10:
 Game rules confirmed by players:
 - PlayStyle / Specialization thresholds count only bought points (start + purchased); masteries, body and facilities don't help.
 - Facility PlayStyles are on top of the 4 regular slots.
+- Signatures don't use a slot. Signature 1 turns PlayStyle+ at level 20, Signature 2 at level 55 (pro11.net).
+- A Specialization's PlayStyle+ is equipped by hand in place of one Signature (your choice); one at a time
+  (EA Clubs deep dive / help.ea.com PlayStyles guide).
+- playstyle_icons.json: PlayStyle icon glyphs (alpha-mask PNGs) cut from a reference sheet of the in-game
+  icons (Enforcer, Precision Header, Low Driven Shot, Chip Shot from their own screenshots); older names mapped
+  (Aerial -> Aerial Fortress, Trivela -> Gamechanger, Flair -> Inventive). All 30 have one.
 
 ## roles.json sources (opinion, not game data)
 Role tiers, bodies and specializations are drawn from published FC 27 builds:

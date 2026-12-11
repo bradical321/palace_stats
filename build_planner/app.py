@@ -14,7 +14,7 @@ import streamlit as st
 # After a deploy, Streamlit reruns this file but keeps the old versions of the
 # modules below in memory, so new code here can call functions they don't have
 # yet. Reload any whose file changed since it was loaded (dependencies first).
-for _name in ("storage", "builder", "profiles", "board", "priorities_ui"):
+for _name in ("storage", "builder", "profiles", "board", "priorities_ui", "playstyle_ui"):
     _mod = sys.modules.get(_name)
     if _mod is not None and getattr(_mod, "__file__", None):
         if getattr(_mod, "_LOADED_MTIME", None) != os.path.getmtime(_mod.__file__):
@@ -32,6 +32,7 @@ for _dep in (P, _board_mod):
         importlib.reload(_dep)
 from board import attribute_board, board_data  # noqa: E402
 from priorities_ui import priority_picker  # noqa: E402
+import playstyle_ui as PSUI  # noqa: E402
 from storage import _setting, get_storage
 
 st.set_page_config(page_title="Clubs Archetype Optimizer", page_icon="🛠️", layout="wide")
@@ -56,6 +57,7 @@ ss = st.session_state
 ss.setdefault("bought", {})      # archetype -> {attr: points}
 ss.setdefault("equipped", {})    # archetype -> [playstyles]
 ss.setdefault("stars", {})       # archetype -> {"Skill Moves": n, "Weak Foot": n}
+ss.setdefault("spec_equip", {})  # archetype -> {"spec": name, "replaces": signature}
 ss.setdefault("ver", 0)          # bump to redraw widgets after loading a plan
 ss.setdefault("note", None)
 ss.setdefault("level", B.MAX_LEVEL)
@@ -100,6 +102,7 @@ def _apply_build(bd: dict):
     for stat, v in ss["stars"][a].items():
         ss[f"opt_{stat}_{a}"] = v
     ss["equipped"][a] = list(bd.get("playstyles", []))
+    ss["spec_equip"][a] = dict(bd.get("spec_equip") or {})
     ss["ver"] += 1
 
 
@@ -476,8 +479,9 @@ if ss["note"]:
 bought = ss["bought"].setdefault(arch_name, {})
 budget, exact = B.ap_for_level(RULES, level)
 stars = ss["stars"].setdefault(arch_name, {})
+spec_eq = ss["spec_equip"].setdefault(arch_name, {})
 res = B.evaluate(RULES, profile, B.Build(arch_name, level, height, weight, dict(bought),
-                                         ss["equipped"].get(arch_name, []), dict(stars)))
+                                         ss["equipped"].get(arch_name, []), dict(stars), dict(spec_eq)))
 
 def save_build_ui(key: str):
     """Name + save the current build (or sign in first)."""
@@ -492,7 +496,7 @@ def save_build_ui(key: str):
             return
         ss["profile"]["builds"][name.strip()] = P.build_to_dict(
             B.Build(arch_name, level, height, weight, dict(bought), ss["equipped"].get(arch_name, []),
-                    dict(stars)))
+                    dict(stars), dict(spec_eq)))
         if safe_save("the build", lambda: P.save_profile(STORAGE, ss["email"], ss["profile"])):
             ss["note"] = ("ok", f"Saved build **{name.strip()}**.")
             st.rerun()
@@ -517,6 +521,7 @@ if b3.button("↺ Clear build", width="stretch",
     ss["bought"][arch_name] = {}
     ss["stars"][arch_name] = {}
     ss["equipped"][arch_name] = []
+    ss["spec_equip"][arch_name] = {}
     ss["ver"] += 1
     ss["note"] = None
     st.rerun()
@@ -556,8 +561,18 @@ if view == "attr":
     show_boosts = st.toggle("Show boosts", True, key="show_boosts",
                             help="Off = the in-game 'Attribute Totals: OFF' view: starting values plus what you buy, "
                                  "without facilities, masteries or height/weight. Shows what to buy up to in game.")
+    marks: dict[str, list[dict]] = {}
+    targets = [(p, RULES.playstyles[p]) for p in ss["equipped"].get(arch_name, [])[:res.slots]
+               if p in RULES.playstyles and p not in owned_free]
+    # The swapped-in Specialization, or the one picked in the optimizer if none is swapped in yet.
+    _sp = spec_eq.get("spec") or (spec if spec != "None" else None)
+    if _sp in arch.specializations:
+        targets.append((_sp, arch.specializations[_sp]["reqs"]))
+    for label, reqs in targets:
+        for attr, v in reqs.items():
+            marks.setdefault(attr, []).append({"v": int(v), "label": label})
     data = board_data(RULES, arch, profile, height, weight, bought, budget, show_boosts=show_boosts,
-                      stars=res.stars)
+                      stars=res.stars, marks=marks)
     new = attribute_board(data, key=f"board_{arch_name}_{ss['ver']}")
     if new is not None and (new[0] != bought or new[1] != res.stars):
         ss["bought"][arch_name], ss["stars"][arch_name] = new
@@ -567,22 +582,55 @@ if view == "attr":
                "Hover a stat for its breakdown and the price of the next point."
                + ("" if exact else f" Level {level}'s AP total is estimated (exact at milestones and 55+)."))
 
+def _need_text(s_) -> str:
+    if s_["met"]:
+        return "Unlocked"
+    if not s_["reachable"]:
+        return "Out of reach for this archetype"
+    return "Needs " + ", ".join(f"+{v} {k}" for k, v in s_["missing"].items()) + f" ({s_['ap_needed']} AP)"
+
+
+def _ring(ps_: str) -> str:
+    return PSUI.GROUP_COLORS[PSUI.group_of(ps_)]
+
+
 if view == "ps":
-    st.caption(f"Signatures: **{', '.join(arch.signatures)}**"
-               + (f" · From facilities: **{', '.join(fac_styles)}**" if fac_styles else "")
-               + f" · {res.slots} slots at level {level}")
-    met = [p for p, s_ in res.playstyles.items() if s_["met"] and p not in owned_free]
-    eq_key = f"eq_{arch_name}_{ss['ver']}"
-    ss[eq_key] = [p for p in ss.get(eq_key, ss["equipped"].get(arch_name, [])) if p in met][:res.slots]
-    ss["equipped"][arch_name] = st.multiselect(
-        "Equipped", met, max_selections=res.slots or None, key=eq_key, disabled=res.slots == 0)
-    order = sorted((p for p in res.playstyles if p not in owned_free),
-                   key=lambda p: (not res.playstyles[p]["met"], not res.playstyles[p]["reachable"],
-                                  res.playstyles[p]["ap_needed"]))
-    st.dataframe(pd.DataFrame([{"PlayStyle": p,
-                                "Needs (bought points)": ", ".join(f"{k} {v}" for k, v in RULES.playstyles[p].items()),
-                                "Status": _status(res.playstyles[p])} for p in order]),
-                 hide_index=True, width="stretch", height=560)
+    eq = [p for p in ss["equipped"].get(arch_name, []) if p in res.playstyles and p not in owned_free]
+    slot_list = [{"level": lv, "open": level >= lv, "ps": None} for lv in B.SLOT_LEVELS]
+    for i, p in enumerate([p for p in eq][:res.slots]):
+        slot_list[i]["ps"] = p
+    owned_label = {**{p: "Facility" for p in fac_styles}, **{p: "Signature" for p in arch.signatures}}
+    ps_data = {
+        "level": level, "slots": slot_list,
+        "signatures": [{"name": sg, "plus": level >= lv, "plus_level": lv, "glyph": PSUI.glyph(sg), "ring": _ring(sg)}
+                       for sg, lv in zip(arch.signatures, B.SIGNATURE_PLUS_LEVELS)],
+        "facility": [{"name": p, "glyph": PSUI.glyph(p), "ring": _ring(p)}
+                     for p in fac_styles if p not in arch.signatures],
+        "playstyles": [{"name": p, "glyph": PSUI.glyph(p), "ring": _ring(p), "met": s_["met"],
+                        "need": _need_text(s_), "owned": owned_label.get(p),
+                        "reqs": ", ".join(f"{k} {v}" for k, v in RULES.playstyles[p].items())}
+                       for p, s_ in res.playstyles.items()],
+        "specs": [{"name": n, "plus": s_["playstyle_plus"], "met": s_["met"], "need": _need_text(s_),
+                   "glyph": PSUI.glyph(s_["playstyle_plus"]), "ring": _ring(s_["playstyle_plus"]),
+                   "reqs": ", ".join(f"{k} {v}" for k, v in arch.specializations[n]["reqs"].items())}
+                  for n, s_ in res.specializations.items()],
+        "spec_equip": spec_eq or None,
+        "groups": [[g, names] for g, names in PSUI.GROUPS.items()],
+        "group_colors": PSUI.GROUP_COLORS,
+    }
+    picked_lo = PSUI.loadout(ps_data, key=f"loadout_{arch_name}_{ss['ver']}")
+    if picked_lo is not None:
+        new_eq = [p for p in picked_lo["slots"] if p]
+        new_spec = picked_lo["spec"] or {}
+        if new_eq != eq or new_spec != spec_eq:
+            ss["equipped"][arch_name] = new_eq
+            ss["spec_equip"][arch_name] = dict(new_spec)
+            st.rerun()
+    if spec_eq and not res.specializations.get(spec_eq.get("spec"), {}).get("met"):
+        st.warning(f"{spec_eq['spec']} is swapped in but its requirements aren't met with this build.")
+    st.caption("Badge edges are coloured by group. Signatures turn gold (PlayStyle+) at levels "
+               f"{B.SIGNATURE_PLUS_LEVELS[0]} and {B.SIGNATURE_PLUS_LEVELS[1]}. "
+               "Your slotted PlayStyles and Specialization also show as markers on the attribute bars.")
 
 if view == "spec":
     rows = []

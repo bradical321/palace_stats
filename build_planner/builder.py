@@ -38,6 +38,7 @@ MASTERY_STEPS = [(10, (1, 1)), (30, (0, 2)), (55, (1, 1))]
 
 # Regular PlayStyle slots open at these levels.
 SLOT_LEVELS = [5, 15, 40, 55]
+SIGNATURE_PLUS_LEVELS = [20, 55]  # Signature 1 / 2 turn into PlayStyle+ at these levels
 
 # Body shifts. Each step away from the archetype's default body moves these.
 HEIGHT_UP = ["Jumping", "Sprint Speed", "Strength"]
@@ -197,6 +198,7 @@ class Build:
     bought: dict[str, int] = field(default_factory=dict)  # points bought per attribute
     playstyles: list[str] = field(default_factory=list)   # chosen regular PlayStyles (slots)
     stars: dict[str, int] = field(default_factory=dict)     # Skill Moves / Weak Foot target stars
+    spec_equip: dict = field(default_factory=dict)  # {"spec": name, "replaces": signature} when one is swapped in
 
 
 # --- Level / AP ----------------------------------------------------------------

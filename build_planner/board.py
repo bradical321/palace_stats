@@ -63,6 +63,13 @@ CSS = """
 .stars .off { color:rgba(128,128,128,.45); }
 .stars .locked { color:rgba(128,128,128,.18); }
 .starnote { font-size:.8rem; opacity:.7; }
+.mark { position:absolute; top:-5px; width:9px; height:9px; margin-left:-4.5px; transform:rotate(45deg);
+        border-radius:2px; border:1px solid #0b0f19; z-index:2; pointer-events:auto; }
+.mark.ok { background:#4ade80; }
+.mark.todo { background:#fbbf24; }
+.marks { font-size:.72rem; opacity:.75; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.marks .ok { color:#4ade80; }
+.marks .todo { color:#fbbf24; }
 .bodydown { background:repeating-linear-gradient(135deg, #ef4444 0 3px, rgba(239,68,68,.35) 3px 6px); }
 """
 
@@ -132,7 +139,14 @@ export default function(component) {
       segs += `<div class="seg bodydown" style="left:${pct(nx)}%;width:${pct(cur) - pct(nx)}%"></div>`; }
     segs += `<div class="beyond" style="width:${100 - pct(a.cap)}%"></div>`;
     segs += `<div class="cap" style="left:calc(${pct(a.cap)}% - 1px)"></div>`;
+    // PlayStyle / Specialization targets: they count start + bought only.
+    const mk = (data.marks || {})[n] || [];
+    for (const m of mk) {
+      const ok = b >= m.v;
+      segs += `<div class="mark ${ok ? 'ok' : 'todo'}" style="left:${pct(m.v)}%" title="${m.label} needs ${m.v} (start + bought)${ok ? ' ✓' : ''}"></div>`;
+    }
     r.track.innerHTML = segs;
+    if (r.marks) r.marks.innerHTML = mk.map(m => `<span class="${b >= m.v ? 'ok' : 'todo'}">◆ ${m.label} ${m.v}</span>`).join(' · ');
     r.val.textContent = finalOf(n);
     r.minus.disabled = b <= a.start;
     r.plus.disabled = b >= a.cap;
@@ -169,10 +183,11 @@ export default function(component) {
         const wrap = document.createElement('div'); wrap.className = 'row';
         wrap.innerHTML = `<div class="top"><span class="name${A[n].key ? ' key' : ''}">${n}</span>
           <button class="btn minus" aria-label="minus">−</button><button class="btn plus" aria-label="plus">+</button>
-          <span class="val"></span></div><div class="track"></div>`;
+          <span class="val"></span></div><div class="track"></div>${(data.marks || {})[n] ? '<div class="marks"></div>' : ''}`;
         g.appendChild(wrap);
         const r = rows[n] = { wrap, track: wrap.querySelector('.track'), val: wrap.querySelector('.val'),
-                              minus: wrap.querySelector('.minus'), plus: wrap.querySelector('.plus') };
+                              minus: wrap.querySelector('.minus'), plus: wrap.querySelector('.plus'),
+                              marks: wrap.querySelector('.marks') };
         r.minus.onclick = () => { if (setBuild(n, A[n].start + (bought[n] || 0) - 1)) commit(false); };
         r.plus.onclick  = () => { if (setBuild(n, A[n].start + (bought[n] || 0) + 1)) commit(false); };
         // Drag or click on the bar sets the build value at that point (bought part only).
@@ -229,8 +244,10 @@ _board = st.components.v2.component("attribute_board", css=CSS, js=JS)
 
 def board_data(rules: B.Rules, arch: B.Archetype, profile: B.Profile, height: int, weight: int,
                bought: dict[str, int], budget: int, key_attrs: set[str] = frozenset(),
-               show_boosts: bool = True, stars: dict[str, int] | None = None) -> dict:
-    """show_boosts=False is the in-game 'Attribute Totals: OFF' view: start + bought only."""
+               show_boosts: bool = True, stars: dict[str, int] | None = None,
+               marks: dict[str, list[dict]] | None = None) -> dict:
+    """show_boosts=False is the in-game 'Attribute Totals: OFF' view: start + bought only.
+    marks: attr -> [{"v": target, "label": "Finesse Shot"}], drawn as diamonds on the bar."""
     body = B.body_shift(arch, height, weight) if show_boosts else {}
     mastery = B.mastery_bonus(rules, profile.archetype_levels) if show_boosts else {}
     groups: dict[str, list[str]] = {}
@@ -256,7 +273,7 @@ def board_data(rules: B.Rules, arch: B.Archetype, profile: B.Profile, height: in
     return {
         "attrs": attrs, "bought": bought, "budget": budget, "scale_min": SCALE_MIN,
         "columns": [[[g, groups[g]] for g in col] for col in COLUMNS],
-        "stars": star_info, "star_vals": star_vals,
+        "stars": star_info, "star_vals": star_vals, "marks": marks or {},
         "stars_column": next(i for i, col in enumerate(COLUMNS) if "Defending" in col),
     }
 

@@ -64,6 +64,7 @@ def save_profile(storage, email: str, profile: dict) -> None:
 def build_to_dict(build: B.Build) -> dict:
     return {"archetype": build.archetype, "level": build.level, "height": build.height, "weight": build.weight,
             "bought": dict(build.bought), "playstyles": list(build.playstyles), "stars": dict(build.stars),
+            "spec_equip": dict(build.spec_equip or {}),
             "saved_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
 
 
