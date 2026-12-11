@@ -602,13 +602,15 @@ def reachable_playstyles(rules: Rules, archetype: str, pool: list[str]) -> list[
 
 
 def priority_settings(roles: dict, priorities: dict[str, int], extra: dict[str, int] | None = None,
-                      archetype: str | None = None):
+                      archetype: str | None = None, downplay: list[str] | None = None):
     """Slider positions -> (floors, weights, full_value_to, tags) per attribute.
 
     key stats: the ones people push hard; at Max their minimum is the stat's own
     target (pace 97, Agility 93, ...). core stats get the level's minimum. light
     stats only get spare AP, at reduced weight and never valued past ~84.
     extra = single-stat minimums on top (role targets), even if the slider is Off.
+    downplay = stats the role cares less about (a CB's Dribbling): treated as lower
+    priority within their group, so no minimum and only leftover points.
     tags[attr] = (slider level, "key" | "core" | "light" | "extra") for easing order.
     """
     floors, weights, full_to, tags = {}, {}, {}, {}
@@ -637,13 +639,21 @@ def priority_settings(roles: dict, priorities: dict[str, int], extra: dict[str, 
             weights[a] = L["weight"] * light_cfg["weight_factor"]
             full_to[a] = min(L["full_value_to"] - 10, light_cfg["full_value_to_max"])
             tags[a] = (lv, "light")
-    # Baseline minimums (Stamina 75) on every build: a floor only, no extra share of spare AP.
+    for a in downplay or []:
+        if a in tags and tags[a][1] != "light":
+            lv = tags[a][0]
+            L = roles["levels"][lv]
+            weights[a] = L["weight"] * light_cfg["weight_factor"]
+            full_to[a] = min(L["full_value_to"] - 10, light_cfg["full_value_to_max"])
+            floors.pop(a, None)
+            tags[a] = (lv, "light")
+    # Baseline minimums (Stamina 80) on every build: a floor only, no extra share of spare AP.
     for a, v in roles.get("baseline", {}).items():
         if floors.get(a, 0) < v:
             floors[a] = v
             full_to[a] = max(full_to.get(a, 0), v)
             tags[a] = (max(tags.get(a, (0,))[0], 2), tags.get(a, (0, "core"))[1] if a in tags else "core")
-    # Minimums that follow a slider for some archetypes (midfielders' Stamina 75 -> 85).
+    # Minimums that follow a slider for some archetypes (midfielders' Stamina 80 -> 85).
     for a, sc in roles.get("scaled_minimums", {}).items():
         if sc.get("archetypes") == "all" or archetype in sc.get("archetypes", []):
             v = sc["levels"][int(priorities.get(sc["group"], 0))]
@@ -674,7 +684,8 @@ class PlanResult:
 
 def optimize_priorities(rules: Rules, profile: Profile, roles: dict, archetype: str,
                         priorities: dict[str, int], height: int, weight: int, *,
-                        extra: dict[str, int] | None = None, stars: dict[str, int] | None = None,
+                        extra: dict[str, int] | None = None, downplay: list[str] | None = None,
+                        stars: dict[str, int] | None = None,
                         playstyles: list[str] | None = None, playstyle_pool: list[str] | None = None,
                         specialization: str | None = None, accelerate: str | None = None,
                         seed: int | None = None, spread: float = 0.3) -> PlanResult:
@@ -689,7 +700,7 @@ def optimize_priorities(rules: Rules, profile: Profile, roles: dict, archetype: 
     """
     arch = rules.archetypes[archetype]
     rng = random.Random(seed)
-    floors, weights, full_to, tags = priority_settings(roles, priorities, extra, archetype)
+    floors, weights, full_to, tags = priority_settings(roles, priorities, extra, archetype, downplay)
     level_of = {a: t[0] for a, t in tags.items()}
     if specialization and specialization not in arch.specializations:
         specialization = None
@@ -816,7 +827,7 @@ def optimize_role(rules: Rules, profile: Profile, roles: dict, archetype: str, r
         height, weight = role_body(rules, roles, archetype, role)
     return optimize_priorities(
         rules, profile, roles, archetype, r["priorities"], height, weight,
-        extra=r.get("extra"), playstyles=playstyles, playstyle_pool=r.get("playstyles"),
+        extra=r.get("extra"), downplay=r.get("downplay"), playstyles=playstyles, playstyle_pool=r.get("playstyles"),
         specialization=r.get("specialization") if specialization == ROLE_DEFAULT else specialization,
         accelerate=r.get("accelerate") if accelerate == ROLE_DEFAULT else accelerate,
         seed=seed)

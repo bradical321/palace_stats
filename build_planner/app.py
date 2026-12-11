@@ -389,8 +389,8 @@ with st.expander("⚡ Optimizer: plan a level-70 build", expanded=not ss["bought
 
     st.markdown("**Priorities** · Off = no points · Medium = 75+ · High = 80+ · Very high = 84+ · "
                 "**Max** = the group's key stats pushed hard (pace up to 97+), the rest 87+")
-    st.caption("Click a bar to set each group. Nothing but pace goes past 95. Slide Tackle, Heading, Jumping "
-               "and Crossing are lower priority and get leftover points. Stamina is at least 75 "
+    st.caption("Click a bar to set each group. Nothing but pace goes past 95. Long Shots, Slide Tackle, Heading, "
+               "Jumping and Crossing are lower priority and get leftover points. Stamina is at least 80 "
                "(midfielders: up to 85 with Physical).")
     priorities = {cat: LEVELS.index(ss[_pr_key(cat)]) for cat in CATS}
     descr = {}
@@ -405,9 +405,14 @@ with st.expander("⚡ Optimizer: plan a level-70 build", expanded=not ss["bought
             ss[_pr_key(cat)] = LEVELS[v]
         st.rerun()
     role_extra = rdef.get("extra") or {}
-    use_extra = bool(role_extra) and st.checkbox(
-        "Also the role's targets: " + ", ".join(f"{k} {v}" for k, v in role_extra.items()),
-        True, key=f"useextra_{arch_name}_{ss[role_key]}") if role_extra else False
+    role_down = rdef.get("downplay") or []
+    _tgt = ", ".join(f"{k} {v}" for k, v in role_extra.items())
+    _less = ("; less: " + ", ".join(role_down)) if role_down else ""
+    use_extra = st.checkbox(
+        "Match role-specific targets: " + (_tgt or "none") + _less,
+        True, key=f"useextra_{arch_name}_{ss[role_key]}",
+        help="'Less' stats get no minimum, only leftover points (e.g. a centre-back's Dribbling).") \
+        if (role_extra or role_down) else False
 
     sc1, sc2, _ = st.columns([1, 1, 1])
     want_stars = {}
@@ -439,7 +444,8 @@ with st.expander("⚡ Optimizer: plan a level-70 build", expanded=not ss["bought
         """Plan with the settings above. reroll = same settings, a different spread of points."""
         plan = B.optimize_priorities(
             RULES, profile, ROLES, arch_name, priorities, height, weight,
-            extra=role_extra if use_extra else None, stars=want_stars, playstyles=want_ps or None,
+            extra=role_extra if use_extra else None, downplay=role_down if use_extra else None,
+            stars=want_stars, playstyles=want_ps or None,
             playstyle_pool=None if want_ps else rdef.get("playstyles"),
             specialization=None if spec == "None" else spec,
             accelerate=role_acc if accel.startswith("Role default") else (None if accel == "Any" else accel),

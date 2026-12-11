@@ -40,10 +40,10 @@
         "Finishing": 93,
         "Shot Power": 93
       },
-      "core": [
+      "core": [],
+      "light": [
         "Long Shots"
-      ],
-      "light": []
+      ]
     },
     "Defending": {
       "key": {
@@ -130,7 +130,7 @@
     "Marauder": [
       {
         "role": "Attacking full-back",
-        "source": "dexerto defenders",
+        "source": "dexerto defenders; proclubshq meta level-70 builds",
         "priorities": {
           "Pace": 5,
           "Ball Control": 3,
@@ -141,7 +141,9 @@
         },
         "extra": {
           "Stamina": 85,
-          "Crossing": 89
+          "Crossing": 90,
+          "Curve": 88,
+          "Dribbling": 85
         },
         "body": [
           183,
@@ -156,6 +158,10 @@
           "Slide Tackle",
           "Technical",
           "Intercept"
+        ],
+        "downplay": [
+          "Vision",
+          "Long Pass"
         ]
       },
       {
@@ -184,7 +190,13 @@
           "Slide Tackle",
           "Relentless",
           "Block"
-        ]
+        ],
+        "downplay": [
+          "Vision",
+          "Curve",
+          "Dribbling"
+        ],
+        "source": "; proclubshq meta level-70 builds"
       },
       {
         "role": "Box-to-box mid",
@@ -218,7 +230,7 @@
     "Boss": [
       {
         "role": "Stopper CB",
-        "source": "proclubshq CB builds; dexerto defenders",
+        "source": "proclubshq CB builds; dexerto defenders; proclubshq meta level-70 builds",
         "priorities": {
           "Pace": 4,
           "Ball Control": 3,
@@ -229,7 +241,9 @@
         },
         "extra": {
           "Heading Acc.": 90,
-          "Jumping": 89
+          "Jumping": 89,
+          "Composure": 85,
+          "Reactions": 88
         },
         "body": [
           190,
@@ -242,11 +256,16 @@
           "Intercept",
           "Block",
           "Jockey"
+        ],
+        "downplay": [
+          "Dribbling",
+          "Vision",
+          "Curve"
         ]
       },
       {
         "role": "Recovery CB",
-        "source": "proclubshq CB builds (van de Ven, Rüdiger)",
+        "source": "proclubshq CB builds (van de Ven, Rüdiger); proclubshq meta level-70 builds",
         "priorities": {
           "Pace": 5,
           "Ball Control": 3,
@@ -256,7 +275,9 @@
           "Physical": 4
         },
         "extra": {
-          "Heading Acc.": 87
+          "Heading Acc.": 87,
+          "Composure": 85,
+          "Reactions": 88
         },
         "body": [
           190,
@@ -269,11 +290,16 @@
           "Intercept",
           "Jockey",
           "Block"
+        ],
+        "downplay": [
+          "Dribbling",
+          "Vision",
+          "Curve"
         ]
       },
       {
         "role": "Aerial CB",
-        "source": "proclubshq CB builds (Maguire, Vidić)",
+        "source": "proclubshq CB builds (Maguire, Vidić); proclubshq meta level-70 builds",
         "priorities": {
           "Pace": 3,
           "Ball Control": 3,
@@ -284,7 +310,9 @@
         },
         "extra": {
           "Heading Acc.": 92,
-          "Jumping": 92
+          "Jumping": 92,
+          "Composure": 85,
+          "Reactions": 88
         },
         "body": [
           193,
@@ -297,13 +325,18 @@
           "Intercept",
           "Block",
           "Jockey"
+        ],
+        "downplay": [
+          "Dribbling",
+          "Vision",
+          "Curve"
         ]
       }
     ],
     "Progressor": [
       {
         "role": "Ball-playing CB",
-        "source": "proclubshq CB builds; dexerto defenders",
+        "source": "proclubshq CB builds; dexerto defenders; proclubshq meta level-70 builds",
         "priorities": {
           "Pace": 4,
           "Ball Control": 3,
@@ -313,7 +346,8 @@
           "Physical": 3
         },
         "extra": {
-          "Heading Acc.": 85
+          "Heading Acc.": 85,
+          "Composure": 90
         },
         "body": [
           190,
@@ -327,11 +361,16 @@
           "Jockey",
           "Aerial Fortress",
           "Block"
+        ],
+        "downplay": [
+          "Dribbling",
+          "Agility",
+          "Balance"
         ]
       },
       {
         "role": "Quick CB",
-        "source": "proclubshq CB builds (Saliba)",
+        "source": "proclubshq CB builds (Saliba); proclubshq meta level-70 builds",
         "priorities": {
           "Pace": 5,
           "Ball Control": 3,
@@ -341,7 +380,8 @@
           "Physical": 3
         },
         "extra": {
-          "Heading Acc.": 85
+          "Heading Acc.": 85,
+          "Composure": 90
         },
         "body": [
           193,
@@ -354,13 +394,18 @@
           "Jockey",
           "Pinged Pass",
           "Block"
+        ],
+        "downplay": [
+          "Dribbling",
+          "Agility",
+          "Balance"
         ]
       }
     ],
     "Disruptor": [
       {
         "role": "Ball-winning CDM",
-        "source": "dexerto midfielders",
+        "source": "dexerto midfielders; proclubshq meta level-70 builds",
         "priorities": {
           "Pace": 4,
           "Ball Control": 4,
@@ -383,6 +428,50 @@
           "Press Proven",
           "Intercept",
           "Anticipate",
+          "Block"
+        ],
+        "downplay": [
+          "Vision",
+          "Curve"
+        ]
+      },
+      {
+        "role": "Physical destroyer",
+        "source": "proclubshq meta level-70 builds (Tioté)",
+        "priorities": {
+          "Pace": 4,
+          "Ball Control": 2,
+          "Passing": 3,
+          "Shooting": 0,
+          "Defending": 5,
+          "Physical": 5
+        },
+        "extra": {
+          "Short Pass": 87,
+          "Long Pass": 85,
+          "Composure": 87,
+          "Reactions": 88,
+          "Jumping": 88,
+          "Stamina": 88
+        },
+        "downplay": [
+          "Dribbling",
+          "Agility",
+          "Vision",
+          "Curve"
+        ],
+        "body": [
+          185,
+          82
+        ],
+        "accelerate": null,
+        "specialization": "Disruptor+",
+        "playstyles": [
+          "Bruiser",
+          "Intercept",
+          "Anticipate",
+          "Pinged Pass",
+          "Press Proven",
           "Block"
         ]
       },
@@ -417,7 +506,7 @@
     "Recycler": [
       {
         "role": "Holding CDM",
-        "source": "realsport101 CDM; dexerto midfielders",
+        "source": "realsport101 CDM; dexerto midfielders; proclubshq meta level-70 builds",
         "priorities": {
           "Pace": 4,
           "Ball Control": 3,
@@ -426,7 +515,10 @@
           "Defending": 5,
           "Physical": 3
         },
-        "extra": {},
+        "extra": {
+          "Reactions": 88,
+          "Ball Control": 87
+        },
         "body": [
           188,
           77
@@ -439,6 +531,9 @@
           "Pinged Pass",
           "Jockey",
           "Bruiser"
+        ],
+        "downplay": [
+          "Dribbling"
         ]
       },
       {
@@ -506,7 +601,9 @@
           "Defending": 0,
           "Physical": 1
         },
-        "extra": {},
+        "extra": {
+          "Long Shots": 82
+        },
         "body": [
           178,
           70
@@ -553,16 +650,19 @@
       },
       {
         "role": "Attacking CAM",
-        "source": "dexerto midfielders",
+        "source": "dexerto midfielders; proclubshq meta level-70 builds",
         "priorities": {
           "Pace": 4,
-          "Ball Control": 5,
+          "Ball Control": 4,
           "Passing": 5,
           "Shooting": 2,
           "Defending": 0,
           "Physical": 0
         },
-        "extra": {},
+        "extra": {
+          "Shot Power": 88,
+          "Long Shots": 86
+        },
         "body": [
           178,
           74
@@ -701,7 +801,9 @@
           "Defending": 0,
           "Physical": 1
         },
-        "extra": {},
+        "extra": {
+          "Long Shots": 82
+        },
         "body": [
           188,
           80
@@ -719,7 +821,7 @@
     "Finisher": [
       {
         "role": "Quick striker",
-        "source": "realsport101 striker; proclubshq height/weight data",
+        "source": "realsport101 striker; proclubshq height/weight data; proclubshq meta level-70 builds",
         "priorities": {
           "Pace": 5,
           "Ball Control": 4,
@@ -728,7 +830,11 @@
           "Defending": 0,
           "Physical": 1
         },
-        "extra": {},
+        "extra": {
+          "Short Pass": 78,
+          "Vision": 78,
+          "Curve": 78
+        },
         "body": [
           180,
           70
@@ -740,6 +846,9 @@
           "Rapid",
           "Finesse Shot",
           "Chip Shot"
+        ],
+        "downplay": [
+          "Long Pass"
         ]
       },
       {
@@ -837,7 +946,7 @@
     "_about": "No stat goes past max_final (final value) except no_limit ones; baseline = minimums on every build"
   },
   "baseline": {
-    "Stamina": 75
+    "Stamina": 80
   },
   "max_targets_by_archetype": {
     "_about": "Max targets for key stats that differ by archetype (otherwise the category's number)",
@@ -862,11 +971,11 @@
     "Stamina": {
       "group": "Physical",
       "levels": [
-        75,
-        75,
-        78,
         80,
-        83,
+        80,
+        80,
+        82,
+        84,
         85
       ],
       "archetypes": [
