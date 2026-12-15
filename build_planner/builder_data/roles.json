@@ -400,6 +400,37 @@
           "Agility",
           "Balance"
         ]
+      },
+      {
+        "role": "Deep-lying playmaker (CDM)",
+        "source": "proclubshq level-70 Progressor midfielder (\"Build meio campo\", 6'4\", Agility 86)",
+        "priorities": {
+          "Pace": 4,
+          "Ball Control": 4,
+          "Passing": 4,
+          "Shooting": 0,
+          "Defending": 3,
+          "Physical": 3
+        },
+        "extra": {
+          "Vision": 90,
+          "Long Pass": 90,
+          "Stamina": 85,
+          "Jumping": 82
+        },
+        "body": [
+          194,
+          85
+        ],
+        "accelerate": null,
+        "specialization": null,
+        "playstyles": [
+          "Intercept",
+          "Pinged Pass",
+          "Technical",
+          "Incisive Pass",
+          "Aerial Fortress"
+        ]
       }
     ],
     "Disruptor": [

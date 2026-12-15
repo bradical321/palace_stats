@@ -432,6 +432,10 @@ with st.expander("⚡ Optimizer: plan a level-70 build", expanded=not ss["bought
     want_ps = p1.multiselect("PlayStyles to unlock (leave empty to pick automatically)", reachable,
                              max_selections=B.slots_for_level(B.MAX_LEVEL), key=f"wantps_{arch_name}",
                              help="Signature and facility PlayStyles are already yours and don't use a slot.")
+    _owned = [f"{p} (Palace facility)" for p in fac_styles] + \
+             [f"{p} (signature)" for p in arch.signatures if p not in fac_styles]
+    if _owned:
+        p1.caption("Already yours, so not in the list: " + ", ".join(_owned) + ".")
     p2.write(""); p3.write("")
     go = p2.button("Optimize", type="primary", width="stretch")
     surprise = p3.button("🎲 Reallocate", width="stretch", key="reroll_panel",
