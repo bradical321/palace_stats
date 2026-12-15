@@ -6,6 +6,7 @@ Run: streamlit run app.py   (from build_planner/)
 import importlib
 import os
 import random
+import re
 import sys
 
 import pandas as pd
@@ -14,7 +15,7 @@ import streamlit as st
 # After a deploy, Streamlit reruns this file but keeps the old versions of the
 # modules below in memory, so new code here can call functions they don't have
 # yet. Reload any whose file changed since it was loaded (dependencies first).
-for _name in ("storage", "builder", "profiles", "board", "priorities_ui", "playstyle_ui"):
+for _name in ("storage", "builder", "profiles", "board", "priorities_ui", "playstyle_ui", "cheatsheet"):
     _mod = sys.modules.get(_name)
     if _mod is not None and getattr(_mod, "__file__", None):
         if getattr(_mod, "_LOADED_MTIME", None) != os.path.getmtime(_mod.__file__):
@@ -22,6 +23,7 @@ for _name in ("storage", "builder", "profiles", "board", "priorities_ui", "plays
             st.cache_resource.clear()
 
 import builder as B  # noqa: E402
+import cheatsheet as CS  # noqa: E402
 import board as _board_mod  # noqa: E402
 import profiles as P  # noqa: E402
 
@@ -302,6 +304,7 @@ with st.sidebar:
                     if safe_save("club facilities",
                                  lambda: P.save_club_facilities(STORAGE, B.Facilities(attrs, styles))):
                         ss["fac_ver"] += 1
+                        _club_facilities.clear()  # for everyone, not just this session
                         st.rerun()
 
 profile = B.Profile(archetype_levels={a: l for a, l in levels.items() if l},
@@ -565,9 +568,28 @@ m2.metric("AcceleRATE", res.accelerate)
 unlocked_specs = [n for n, s_ in res.specializations.items() if s_["met"]]
 m3.metric("Specialization", ", ".join(unlocked_specs) or "none yet")
 
-b2, b3 = st.columns(2)
-with b2.popover("💾 Save build", width="stretch"):
+def build_from_dict(bd: dict) -> B.Build:
+    return B.Build(bd["archetype"], int(bd["level"]), int(bd["height"]), int(bd["weight"]),
+                   {k: int(v) for k, v in bd.get("bought", {}).items()}, list(bd.get("playstyles", [])),
+                   {k: int(v) for k, v in bd.get("stars", {}).items()}, dict(bd.get("spec_equip") or {}))
+
+
+def cheat_sheet_button(build: B.Build, title: str, key: str, label="📄 Cheat sheet", **kw):
+    """Download a PNG of the build to follow in game (made only when clicked)."""
+    st.download_button(label, data=lambda: CS.png_bytes(CS.render(RULES, profile, build, title)),
+                       file_name=f"{re.sub(r'[^A-Za-z0-9]+', '_', title).strip('_') or 'build'}_cheat_sheet.png",
+                       mime="image/png", key=key, on_click="ignore",
+                       help="A picture of the build to keep on your phone while you set it up in game: "
+                            "the value to buy each attribute up to, the total after masteries, body and "
+                            "facilities, and your PlayStyles.", **kw)
+
+
+b1, b2, b3 = st.columns(3)
+with b1.popover("💾 Save build", width="stretch"):
     save_build_ui("pop")
+with b2:
+    cheat_sheet_button(B.Build(arch_name, level, height, weight, dict(bought), ss["equipped"].get(arch_name, []),
+                               dict(stars), dict(spec_eq)), arch_name, "cs_current", width="stretch")
 if b3.button("↺ Clear build", width="stretch",
              help="Back to the archetype's starting values: no points, no extra stars. "
                   "Handy for entering a build by hand."):
@@ -595,7 +617,7 @@ def _status(s_):
 n_ps = sum(1 for p in res.playstyles if res.playstyles[p]["met"] and p not in owned_free)
 n_saved = len(ss["profile"]["builds"]) if ss["email"] else 0
 VIEWS = {"attr": "📊 Attributes", "ps": f"🎯 PlayStyles · {n_ps} unlocked",
-         "spec": f"⭐ Specializations · {len(unlocked_specs)}/3", "saved": f"💾 Saved builds · {n_saved}"}
+         "spec": f"⭐ Specializations · {len(unlocked_specs)}/3", "saved": f"💾 Builds · {n_saved}"}
 ss.setdefault("view", "attr")
 if pv := ss.pop("pending_view", None):
     ss["view"] = pv
@@ -740,33 +762,147 @@ if view == "spec":
                         help=f"Needs {_status(res.specializations[n])}. Keeps your slotted PlayStyles' "
                              "requirements and pace at 90+.")
 
+@st.cache_data(ttl=120, show_spinner=False)
+def shared_builds(ver: int) -> list[dict]:
+    try:
+        return P.load_shared(STORAGE)
+    except Exception:
+        return []
+
+
+ss.setdefault("shared_ver", 0)
+
+
+def _shared_write(what: str, fn) -> bool:
+    ok = safe_save(what, fn)
+    if ok:
+        ss["shared_ver"] += 1
+        shared_builds.clear()  # everyone sees the change on their next rerun
+    return ok
+
+
+def _unique_name(base: str, taken) -> str:
+    base = base.strip()[:40] or "Shared build"
+    n, i = base, 2
+    while n in taken:
+        n, i = f"{base} ({i})", i + 1
+    return n
+
+
+def my_builds():
+    builds = ss["profile"]["builds"]
+    mine_shared = {s_["build_name"]: s_ for s_ in shared_builds(ss["shared_ver"]) if s_["shared_by"] == ss["email"]}
+    c_l, c_r = st.columns([1, 1.6])
+    with c_l:
+        st.markdown("**Save the current build**")
+        save_build_ui("tab")
+    with c_r:
+        st.markdown("**Your builds**")
+        if not builds:
+            st.caption("Nothing saved yet.")
+        for n in sorted(builds, key=lambda n: builds[n].get("saved_at", ""), reverse=True):
+            bd = builds[n]
+            sh = mine_shared.get(n)
+            r1, r2, r3, r4, r5 = st.columns([1.8, 0.6, 0.75, 0.85, 0.7])
+            r1.markdown(f"**{n}**" + (" · 🔗 shared" if sh else "") + f"  \n{bd['archetype']} · level {bd['level']} · "
+                        f"{ft_in(int(bd['height']))}, {lbs(int(bd['weight']))}")
+            if r2.button("Load", key=f"load_{n}", width="stretch"):
+                ss["pending_build"] = bd
+                ss["note"] = ("ok", f"Loaded saved build **{n}**.")
+                ss["pending_view"] = "attr"
+                st.rerun()
+            with r3:
+                cheat_sheet_button(build_from_dict(bd), n, f"cs_{n}", label="📄 Sheet", width="stretch")
+            with r4.popover("🔗 Share", width="stretch"):
+                st.caption("Shared builds show the archetype and your description to everyone. "
+                           "Your profile name isn't shown. Sharing again updates the shared copy.")
+                desc = st.text_area("Description", value=sh["description"] if sh else "", max_chars=P.DESC_MAX,
+                                    key=f"sdesc_{n}", placeholder="e.g. Pacey wing-back, overlaps and crosses. "
+                                                                  "Pinged Pass+ from Pioneer.")
+                if st.button("Update shared copy" if sh else "Share", type="primary", key=f"share_{n}",
+                             width="stretch"):
+                    if len(desc.strip()) < 5:
+                        st.error("Add a short description first.")
+                    elif _shared_write("the shared build",
+                                       lambda: P.share_build(STORAGE, ss["email"], n, desc, bd)):
+                        ss["note"] = ("ok", f"Shared **{n}**. It's on the Shared builds list now.")
+                        st.rerun()
+                if sh and st.button("Unshare", key=f"unshare_{n}", width="stretch"):
+                    if _shared_write("the change", lambda: P.unshare_build(STORAGE, sh["id"])):
+                        ss["note"] = ("ok", f"**{n}** is no longer shared.")
+                        st.rerun()
+            if r5.button("Delete", key=f"del_{n}", width="stretch",
+                         help="Deletes your saved copy. A shared copy stays shared until you unshare it."):
+                del builds[n]
+                if safe_save("the change", lambda: P.save_profile(STORAGE, ss["email"], ss["profile"])):
+                    st.rerun()
+
+
+def shared_list():
+    allb = shared_builds(ss["shared_ver"])
+    admin = bool(ss.get("admin_ok"))
+    counts = {}
+    for s_ in allb:
+        counts[s_["archetype"]] = counts.get(s_["archetype"], 0) + 1
+    opts = ["All"] + [a for a in RULES.archetypes if a in counts]
+    c_f, c_n = st.columns([1, 2])
+    pick = c_f.selectbox("Archetype", opts, key="shared_filter",
+                         format_func=lambda a: f"All archetypes ({len(allb)})" if a == "All" else f"{a} ({counts[a]})")
+    c_n.caption("Builds other players shared. Load one to tweak it, or save a copy to your builds. "
+                "Totals use your own archetype levels and facilities." + (" **Admin:** you see who shared each one."
+                                                                          if admin else ""))
+    rows = [s_ for s_ in allb if pick == "All" or s_["archetype"] == pick]
+    if not rows:
+        st.caption("No shared builds yet. Share one from **My builds**.")
+    for s_ in rows:
+        bd = s_["build"]
+        try:
+            b_ = build_from_dict(bd)
+            r_ = B.evaluate(RULES, profile, b_)
+        except Exception:
+            continue
+        specs = [n for n, v in r_.specializations.items() if v["met"]]
+        mine = ss["email"] and s_["shared_by"] == ss["email"]
+        with st.container(border=True):
+            t1, t2 = st.columns([2.4, 1.6])
+            t1.markdown(f"**{b_.archetype}** · level {b_.level} · {ft_in(b_.height)}, {lbs(b_.weight)}"
+                        + (" · *yours*" if mine else "") + f"  \n{s_['description']}")
+            ps_ = [p for p in b_.playstyles if p not in RULES.archetypes[b_.archetype].signatures]
+            t1.caption(("⭐ " + ", ".join(specs) + " · " if specs else "") + ("PlayStyles: " + ", ".join(ps_)
+                       if ps_ else "No PlayStyles picked") + f" · shared {s_['shared_at'][:10]}"
+                       + (f" · by **{s_['shared_by']}**" if admin else ""))
+            with t2:
+                a1, a2 = st.columns(2)
+                if a1.button("Load", key=f"sload_{s_['id']}", width="stretch"):
+                    ss["pending_build"] = bd
+                    ss["note"] = ("ok", f"Loaded the shared {b_.archetype} build.")
+                    ss["pending_view"] = "attr"
+                    st.rerun()
+                with a2:
+                    cheat_sheet_button(b_, s_["description"][:40] or b_.archetype, f"scs_{s_['id']}",
+                                       label="📄 Sheet", width="stretch")
+                a3, a4 = st.columns(2)
+                if ss["email"] and a3.button("💾 Save copy", key=f"scopy_{s_['id']}", width="stretch"):
+                    name = _unique_name(s_["description"].split(".")[0], ss["profile"]["builds"])
+                    ss["profile"]["builds"][name] = {**bd, "saved_at": P.build_to_dict(b_)["saved_at"]}
+                    if safe_save("the build", lambda: P.save_profile(STORAGE, ss["email"], ss["profile"])):
+                        ss["note"] = ("ok", f"Saved a copy as **{name}** in My builds.")
+                        st.rerun()
+                if (mine or admin) and a4.button("Unshare" if mine else "🗑 Delete", key=f"sdel_{s_['id']}",
+                                                 width="stretch"):
+                    if _shared_write("the change", lambda: P.unshare_build(STORAGE, s_["id"])):
+                        st.rerun()
+
+
 if view == "saved":
-    if not ss["email"]:
+    mode = st.segmented_control("Builds", ["My builds", "Shared builds"], default="My builds",
+                                key="builds_mode", label_visibility="collapsed") or "My builds"
+    if mode == "Shared builds":
+        shared_list()
+    elif not ss["email"]:
         st.markdown("**Load or create a profile to save builds.** Any name works, e.g. *brad*.")
         c_l, _ = st.columns([1, 1])
         with c_l:
             signin_form("signin_saved")
     else:
-        builds = ss["profile"]["builds"]
-        c_l, c_r = st.columns([1, 1.4])
-        with c_l:
-            st.markdown("**Save the current build**")
-            save_build_ui("tab")
-        with c_r:
-            st.markdown("**Your builds**")
-            if not builds:
-                st.caption("Nothing saved yet.")
-            for n in sorted(builds, key=lambda n: builds[n].get("saved_at", ""), reverse=True):
-                bd = builds[n]
-                r1, r2, r3 = st.columns([2.2, 0.6, 0.6])
-                r1.markdown(f"**{n}**  \n{bd['archetype']} · level {bd['level']} · "
-                            f"{ft_in(int(bd['height']))}, {lbs(int(bd['weight']))}")
-                if r2.button("Load", key=f"load_{n}", width="stretch"):
-                    ss["pending_build"] = bd
-                    ss["note"] = ("ok", f"Loaded saved build **{n}**.")
-                    ss["pending_view"] = "attr"
-                    st.rerun()
-                if r3.button("Delete", key=f"del_{n}", width="stretch"):
-                    del builds[n]
-                    if safe_save("the change", lambda: P.save_profile(STORAGE, ss["email"], ss["profile"])):
-                        st.rerun()
+        my_builds()

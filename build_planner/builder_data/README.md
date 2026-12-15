@@ -32,3 +32,4 @@ Role tiers, bodies and specializations are drawn from published FC 27 builds:
 - proclubshq.com height & weight data (most-built body per archetype)
 - dexerto.com best clubs builds for defenders / midfielders (primary / secondary attribute lists)
 - realsport101.com best CDM / winger / striker builds
+- fonts/: Inter (SIL Open Font License, Inter-LICENSE.txt), used by cheatsheet.py for the build cheat sheet PNG.

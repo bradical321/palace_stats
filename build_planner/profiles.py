@@ -88,3 +88,56 @@ def save_club_facilities(storage, fac: B.Facilities) -> None:
     rows = [{"kind": "attribute", "name": n, "value": v} for n, v in fac.attributes.items()]
     rows += [{"kind": "playstyle", "name": p, "value": ""} for p in fac.playstyles]
     storage.write_csv(TABLE_FACILITIES, pd.DataFrame(rows, columns=["kind", "name", "value"]))
+
+
+# --- Shared builds -------------------------------------------------------------------
+# One row per shared build. The sharer's profile name is stored for the admin and
+# for "unshare", but never shown to other people.
+
+TABLE_SHARED = "planner_shared_builds.csv"
+SHARED_COLS = ["id", "archetype", "description", "build_json", "shared_by", "build_name", "shared_at"]
+DESC_MAX = 200
+
+
+def load_shared(storage) -> list[dict]:
+    """Shared builds, newest first: {id, archetype, description, build, shared_by, build_name, shared_at}."""
+    df = storage.read_csv(TABLE_SHARED, dtype=str)
+    out = []
+    for r in ([] if df.empty else df.fillna("").to_dict("records")):
+        try:
+            build = json.loads(r["build_json"])
+        except (ValueError, KeyError, TypeError):
+            continue
+        out.append({**{c: r.get(c, "") for c in SHARED_COLS if c != "build_json"}, "build": build})
+    return sorted(out, key=lambda s: s["shared_at"], reverse=True)
+
+
+def _shared_df(storage) -> pd.DataFrame:
+    df = storage.read_csv(TABLE_SHARED, dtype=str)
+    return pd.DataFrame(columns=SHARED_COLS) if df.empty else df.fillna("")
+
+
+def share_build(storage, owner: str, build_name: str, description: str, build: dict) -> str:
+    """Share (or re-share) one of owner's saved builds. Re-sharing the same build
+    replaces the earlier copy. Returns the shared id."""
+    import uuid
+    owner = normalize_email(owner)
+    description = " ".join((description or "").split())[:DESC_MAX]
+    if not owner or not description:
+        raise ValueError("owner and description required")
+    df = _shared_df(storage)
+    same = df[(df["shared_by"] == owner) & (df["build_name"] == build_name)]
+    sid = same["id"].iloc[0] if len(same) else uuid.uuid4().hex[:12]
+    df = df[df["id"] != sid]
+    row = {"id": sid, "archetype": build["archetype"], "description": description,
+           "build_json": json.dumps({k: v for k, v in build.items() if k != "saved_at"}, sort_keys=True),
+           "shared_by": owner, "build_name": build_name,
+           "shared_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    df = pd.concat([df, pd.DataFrame([row])], ignore_index=True)
+    storage.write_csv(TABLE_SHARED, df[SHARED_COLS])
+    return sid
+
+
+def unshare_build(storage, shared_id: str) -> None:
+    df = _shared_df(storage)
+    storage.write_csv(TABLE_SHARED, df[df["id"] != shared_id][SHARED_COLS])

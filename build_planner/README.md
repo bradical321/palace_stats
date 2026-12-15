@@ -17,4 +17,5 @@ Tests: `cd build_planner && ../.venv/bin/python -m unittest test_builder test_pr
 
 Streamlit Cloud: main file `build_planner/app.py`. Secrets: `FC_STORAGE_BACKEND = "drive"`,
 `FC_DRIVE_FOLDER_ID`, `GOOGLE_SERVICE_ACCOUNT_JSON` (same as Palace Stats), `PLANNER_ADMIN_PASSWORD`.
-Data files written: `planner_profiles.csv`, `planner_club_facilities.csv`.
+Data files written: `planner_profiles.csv`, `planner_club_facilities.csv`, `planner_shared_builds.csv`
+(on Drive each must already exist in the folder: the service account can update files but not create them).
