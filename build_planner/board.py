@@ -32,6 +32,12 @@ CSS = """
 .apbox.over { border-color:#ef4444; background:rgba(239,68,68,.12); }
 .apbox.over .big { color:#ef4444; }
 .apbox.full .big { color:#22c55e; }
+.apbtns { display:flex; gap:8px; margin-top:10px; }
+.abtn { flex:1; padding:7px 10px; border-radius:8px; border:1px solid rgba(128,128,128,.45); background:transparent;
+        color:inherit; font:inherit; font-size:.92rem; font-weight:600; cursor:pointer; }
+.abtn:hover { background:rgba(128,128,128,.2); }
+.abtn.undo { flex:0 0 auto; }
+.apbox .hint { font-size:.75rem; opacity:.6; margin-top:6px; }
 .board.over .btn.plus:not(:disabled) { color:#ef4444; border-color:#ef4444; border-style:solid; opacity:.85; }
 .legend { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:.88rem; opacity:.85; }
 .legend span { display:inline-flex; align-items:center; gap:5px; }
@@ -229,14 +235,20 @@ export default function(component) {
       }
     }
   }
-  // AP readout under Passing (the shortest column).
-  const pi = data.columns.findIndex(col => col.some(([g]) => g === 'Passing'));
-  if (pi >= 0) {
+  // AP readout + Reallocate / Undo: last column on desktop, the very bottom when the columns stack on a phone.
+  {
     apBox = document.createElement('div'); apBox.className = 'apbox';
-    apBox.innerHTML = '<div class="big"></div><div class="sub"></div>';
-    cols.children[pi].appendChild(apBox);
+    apBox.innerHTML = `<div class="big"></div><div class="sub"></div>
+      ${(data.has_build || data.can_undo) ? `<div class="apbtns">
+      ${data.has_build ? '<button class="abtn reroll" title="Re-plan with your optimizer settings: same priorities, a different spread of points">🎲 Reallocate</button>' : ''}
+      ${data.can_undo ? '<button class="abtn undo" title="Back to the build before the last Optimize / Reallocate / Smart unlock / Clear">↶ Undo</button>' : ''}</div>` : ''}
+      ${data.has_build ? '<div class="hint">Reallocate uses your optimizer settings: same priorities, a different spread of points.</div>' : ''}`;
+    cols.children[data.ap_column].appendChild(apBox);
+    const act = kind => setStateValue('action', {kind, t: Date.now()});
+    const rr = apBox.querySelector('.reroll'); if (rr) rr.onclick = () => act('reroll');
+    const u = apBox.querySelector('.undo'); if (u) u.onclick = () => act('undo');
   }
-  // Other: Skill Moves / Weak Foot, in the same column as Defending (like in game).
+  // Other: Skill Moves / Weak Foot, under Passing.
   if (Object.keys(S).length) {
     const g = document.createElement('div'); g.className = 'group';
     g.innerHTML = `<div class="gname">Other</div>`;
@@ -277,7 +289,7 @@ _board = st.components.v2.component("attribute_board", css=CSS, js=JS)
 def board_data(rules: B.Rules, arch: B.Archetype, profile: B.Profile, height: int, weight: int,
                bought: dict[str, int], budget: int, key_attrs: set[str] = frozenset(),
                show_boosts: bool = True, stars: dict[str, int] | None = None,
-               marks: dict[str, list[dict]] | None = None) -> dict:
+               marks: dict[str, list[dict]] | None = None, can_undo: bool = False) -> dict:
     """show_boosts=False is the in-game 'Attribute Totals: OFF' view: start + bought only.
     marks: attr -> [{"v": target, "label": "Finesse Shot"}], drawn as diamonds on the bar."""
     body = B.body_shift(arch, height, weight) if show_boosts else {}
@@ -306,16 +318,21 @@ def board_data(rules: B.Rules, arch: B.Archetype, profile: B.Profile, height: in
         "attrs": attrs, "bought": bought, "budget": budget, "scale_min": SCALE_MIN,
         "columns": [[[g, groups[g]] for g in col] for col in COLUMNS],
         "stars": star_info, "star_vals": star_vals, "marks": marks or {}, "bands": RATING_BANDS,
-        "stars_column": next(i for i, col in enumerate(COLUMNS) if "Defending" in col),
+        # Skill Moves / Weak Foot under Passing; AP box + Reallocate in the last column (bottom on a phone).
+        "stars_column": next(i for i, col in enumerate(COLUMNS) if "Passing" in col),
+        "ap_column": len(COLUMNS) - 1, "can_undo": can_undo,
     }
 
 
-def attribute_board(data: dict, key: str) -> tuple[dict[str, int], dict[str, int]] | None:
-    """Draw the board. Returns (bought points, stars) the user set, or None if untouched."""
-    res = _board(data=data, key=key, default={"build": None}, on_build_change=lambda: None)
-    val = res.get("build") if isinstance(res, dict) else getattr(res, "build", None)
+def attribute_board(data: dict, key: str):
+    """Draw the board. Returns ((bought points, stars) or None if untouched,
+    action or None), where action is {"kind": "reroll" | "undo", "t": click time}."""
+    res = _board(data=data, key=key, default={"build": None, "action": None},
+                 on_build_change=lambda: None, on_action_change=lambda: None)
+    get = (lambda k: res.get(k)) if isinstance(res, dict) else (lambda k: getattr(res, k, None))
+    val, action = get("build"), get("action")
     if val is None:
-        return None
+        return None, action
     bought = {k: int(v) for k, v in (val.get("bought") or {}).items() if int(v) > 0}
     stars = {k: int(v) for k, v in (val.get("stars") or {}).items()}
-    return bought, stars
+    return (bought, stars), action

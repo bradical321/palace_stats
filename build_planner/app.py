@@ -58,6 +58,13 @@ ss.setdefault("bought", {})      # archetype -> {attr: points}
 ss.setdefault("equipped", {})    # archetype -> [playstyles]
 ss.setdefault("stars", {})       # archetype -> {"Skill Moves": n, "Weak Foot": n}
 ss.setdefault("spec_equip", {})  # archetype -> {"spec": name, "replaces": signature}
+ss.setdefault("undo", {})  # archetype -> the build before the last Optimize / Reallocate / Smart unlock / Clear
+
+
+def _snapshot(a: str):
+    """Remember archetype a's build so one Undo can bring it back."""
+    ss["undo"][a] = {"bought": dict(ss["bought"].get(a, {})), "equipped": list(ss["equipped"].get(a, [])),
+                     "stars": dict(ss["stars"].get(a, {})), "spec_equip": dict(ss["spec_equip"].get(a, {}))}
 ss.setdefault("ver", 0)          # bump to redraw widgets after loading a plan
 ss.setdefault("note", None)
 ss.setdefault("level", B.MAX_LEVEL)
@@ -494,6 +501,7 @@ with st.expander("⚡ Optimizer: plan a level-70 build", expanded=not ss["bought
             seed=random.randrange(1_000_000) if reroll else None)
         out = plan.outcome
         if out.feasible:
+            _snapshot(arch_name)
             ss["bought"][arch_name] = dict(out.build.bought)
             ss["equipped"][arch_name] = list(plan.playstyles)
             ss["stars"][arch_name] = dict(out.build.stars)
@@ -557,16 +565,13 @@ m2.metric("AcceleRATE", res.accelerate)
 unlocked_specs = [n for n, s_ in res.specializations.items() if s_["met"]]
 m3.metric("Specialization", ", ".join(unlocked_specs) or "none yet")
 
-b1, b2, b3 = st.columns(3)
-if b1.button("🎲 Reallocate points", width="stretch", key="reroll_top",
-             help="Re-plan with your optimizer settings, but a different spread of points: pushes one or two "
-                  "of your high-priority stats to the top. Same priorities, stars and targets."):
-    run_plan(reroll=True)
+b2, b3 = st.columns(2)
 with b2.popover("💾 Save build", width="stretch"):
     save_build_ui("pop")
 if b3.button("↺ Clear build", width="stretch",
              help="Back to the archetype's starting values: no points, no extra stars. "
                   "Handy for entering a build by hand."):
+    _snapshot(arch_name)
     ss["bought"][arch_name] = {}
     ss["stars"][arch_name] = {}
     ss["equipped"][arch_name] = []
@@ -622,7 +627,19 @@ if view == "attr":
             marks.setdefault(attr, []).append({"v": int(v), "label": label})
     data = board_data(RULES, arch, profile, height, weight, bought, budget, show_boosts=show_boosts,
                       stars=res.stars, marks=marks)
-    new = attribute_board(data, key=f"board_{arch_name}_{ss['ver']}")
+    data = {**data, "can_undo": bool(ss["undo"].get(arch_name)), "has_build": bool(bought)}
+    new, action = attribute_board(data, key=f"board_{arch_name}_{ss['ver']}")
+    if action and action.get("t") != ss.get("last_board_action"):
+        ss["last_board_action"] = action.get("t")
+        if action.get("kind") == "reroll":
+            run_plan(reroll=True)
+        elif action.get("kind") == "undo" and (u_ := ss["undo"].pop(arch_name, None)):
+            ss["bought"][arch_name], ss["equipped"][arch_name] = u_["bought"], u_["equipped"]
+            ss["stars"][arch_name], ss["spec_equip"][arch_name] = u_["stars"], u_["spec_equip"]
+            ss["pending_star_sync"] = (arch_name, dict(u_["stars"]))
+            ss["ver"] += 1
+            ss["note"] = ("ok", "Undone: back to the build before your last change.")
+            st.rerun()
     if new is not None and (new[0] != bought or new[1] != res.stars):
         ss["bought"][arch_name], ss["stars"][arch_name] = new
         ss["pending_star_sync"] = (arch_name, dict(new[1]))  # optimizer pickers follow the board
@@ -697,6 +714,7 @@ if view == "spec":
                                                    ss["equipped"].get(arch_name, []), dict(stars), dict(spec_eq)),
                            name, ROLES, priorities, role_extra if use_extra else None,
                            role_down if use_extra else None)
+        _snapshot(arch_name)
         ss["bought"][arch_name] = u.bought
         ss[spec_key] = name  # the optimizer keeps it if you re-plan
         _spec_to_picker()
