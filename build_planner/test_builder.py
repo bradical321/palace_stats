@@ -293,5 +293,26 @@ class Roles(unittest.TestCase):
         self.assertIn("Lengthy", plan.relaxed[0])
 
 
+class SmartUnlock(unittest.TestCase):
+    def test_unlocks_and_stays_in_budget(self):
+        rules, roles = B.load_rules(), B.load_roles()
+        prof = B.Profile(facilities=B.load_default_facilities())
+        r = B.get_role(roles, "Progressor", "Deep-lying playmaker (CDM)")
+        plan = B.optimize_role(rules, prof, roles, "Progressor", "Deep-lying playmaker (CDM)")
+        arch = rules.archetypes["Progressor"]
+        bv = plan.outcome.result.build_values
+        build = B.Build("Progressor", 70, plan.height, plan.weight,
+                        {a: v - arch.attrs[a].start for a, v in bv.items() if v > arch.attrs[a].start},
+                        list(plan.playstyles), dict(plan.outcome.result.stars))
+        u = B.smart_unlock(rules, prof, build, "Pioneer", roles, r["priorities"], r.get("extra"), r.get("downplay"))
+        res = B.evaluate(rules, prof, B.Build(**{**build.__dict__, "bought": u.bought}))
+        self.assertTrue(res.specializations["Pioneer"]["met"])
+        self.assertLessEqual(res.ap_spent, res.ap_budget)
+        self.assertEqual(u.ap_left, res.ap_budget - res.ap_spent)
+        self.assertGreaterEqual(min(res.final_values["Acceleration"], res.final_values["Sprint Speed"]), 90)
+        for p in build.playstyles:  # slotted PlayStyles still unlocked
+            self.assertTrue(res.playstyles[p]["met"], p)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -363,6 +363,30 @@ def _role_body_to_sliders():
     ss[hk], ss[wk] = B.role_body(RULES, ROLES, arch_name, ss[f"role_{arch_name}"])
 
 
+SPEC_PREFIX = "spec:"  # Specializations listed in the PlayStyle picker are stored as "spec:Name"
+spec_key, wantps_key = f"spec_{arch_name}", f"wantps_{arch_name}"
+
+
+def _spec_to_picker():
+    """Specialization dropdown changed: show the same one in the PlayStyle picker."""
+    cur = [x for x in ss.get(wantps_key, []) if not x.startswith(SPEC_PREFIX)]
+    if ss.get(spec_key, "None") != "None":
+        cur.append(SPEC_PREFIX + ss[spec_key])
+    ss[wantps_key] = cur
+
+
+def _picker_to_spec():
+    """PlayStyle picker changed: a Specialization picked there sets the dropdown (one at a time)."""
+    val = ss.get(wantps_key, [])
+    specs = [x for x in val if x.startswith(SPEC_PREFIX)]
+    if specs:
+        last = specs[-1]
+        ss[wantps_key] = [x for x in val if not x.startswith(SPEC_PREFIX)] + [last]
+        ss[spec_key] = last[len(SPEC_PREFIX):]
+    elif ss.get(spec_key, "None") != "None":
+        ss[spec_key] = "None"  # removed from the picker -> removed from the dropdown
+
+
 role_key = f"role_{arch_name}"
 ss.setdefault(role_key, B.role_names(ROLES, arch_name)[0])
 if _pr_key("Pace") not in ss:
@@ -378,8 +402,9 @@ with st.expander("⚡ Optimizer: plan a level-70 build", expanded=not ss["bought
     role_spec, role_acc = rdef.get("specialization"), rdef.get("accelerate")
     spec = o2.selectbox("Specialization", ["None"] + list(arch.specializations),
                         format_func=lambda x: f"{x} (role's pick)" if x == role_spec else x,
-                        help="Optional. Unlocking one costs a lot of AP (300-600).",
-                        key=f"spec_{arch_name}")
+                        help="Optional. Unlocking one costs a lot of AP (300-600). "
+                             "You can also pick it in the PlayStyles box below.",
+                        key=spec_key, on_change=_spec_to_picker)
     accel = o3.selectbox("AcceleRATE", [f"Role default ({role_acc or 'any'})", "Any", "Explosive", "Lengthy"],
                          key=f"acc_{arch_name}")
     o4.write("")
@@ -429,9 +454,22 @@ with st.expander("⚡ Optimizer: plan a level-70 build", expanded=not ss["bought
                  "Stars are bought before attributes.")
 
     p1, p2, p3 = st.columns([2.4, 0.8, 0.8])
-    want_ps = p1.multiselect("PlayStyles to unlock (leave empty to pick automatically)", reachable,
-                             max_selections=B.slots_for_level(B.MAX_LEVEL), key=f"wantps_{arch_name}",
-                             help="Signature and facility PlayStyles are already yours and don't use a slot.")
+    _slots = B.slots_for_level(B.MAX_LEVEL)
+    _spec_opts = [SPEC_PREFIX + n for n in arch.specializations]
+    _cur_spec = ss.get(spec_key, "None")
+    ss.setdefault(wantps_key, [SPEC_PREFIX + _cur_spec] if _cur_spec != "None" else [])
+    _picked = p1.multiselect(
+        "PlayStyles & Specialization to unlock (leave empty to pick automatically)", reachable + _spec_opts,
+        format_func=lambda x: (f"⭐ {x[len(SPEC_PREFIX):]} · Specialization → "
+                               f"{arch.specializations[x[len(SPEC_PREFIX):]]['playstyle_plus']}")
+        if x.startswith(SPEC_PREFIX) else x,
+        max_selections=_slots + 1, key=wantps_key, on_change=_picker_to_spec,
+        help=f"Up to {_slots} PlayStyles plus one ⭐ Specialization (same as the dropdown above). "
+             "Signature and facility PlayStyles are already yours and don't use a slot.")
+    want_ps = [x for x in _picked if not x.startswith(SPEC_PREFIX)]
+    if len(want_ps) > _slots:
+        p1.warning(f"Only {_slots} PlayStyle slots; using the first {_slots}.")
+        want_ps = want_ps[:_slots]
     _owned = [f"{p} (Palace facility)" for p in fac_styles] + \
              [f"{p} (signature)" for p in arch.signatures if p not in fac_styles]
     if _owned:
@@ -653,6 +691,36 @@ if view == "spec":
                      "Status": _status(s_)})
     st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
     st.caption("A Specialization lets you swap a Signature for its PlayStyle+. Only one can be active.")
+
+    def _smart_unlock(name: str):
+        u = B.smart_unlock(RULES, profile, B.Build(arch_name, level, height, weight, dict(bought),
+                                                   ss["equipped"].get(arch_name, []), dict(stars), dict(spec_eq)),
+                           name, ROLES, priorities, role_extra if use_extra else None,
+                           role_down if use_extra else None)
+        ss["bought"][arch_name] = u.bought
+        ss[spec_key] = name  # the optimizer keeps it if you re-plan
+        _spec_to_picker()
+        ss["ver"] += 1
+        fmt = lambda d, sign: ", ".join(f"{sign}{v} {k}" for k, v in sorted(d.items(), key=lambda t: -t[1]))
+        msg = f"Unlocked **{name}**: {fmt(u.added, '+')}."
+        if u.removed:
+            msg += f" Paid for with {fmt(u.removed, '−')} (your lowest priorities first)."
+        msg += f" {u.ap_left} AP left." if u.ap_left else " All AP spent."
+        if u.lost:
+            msg += " To fit, a few stats dipped below their priority minimums: " + ", ".join(u.lost[:6]) \
+                   + (" …" if len(u.lost) > 6 else "") + "."
+        msg += " Swap it in on the PlayStyles tab."
+        ss["note"] = ("ok", msg)
+
+    todo = [n for n, s_ in res.specializations.items() if not s_["met"] and s_["reachable"]]
+    if todo:
+        st.markdown("**Smart unlock** · adds the points a Specialization needs, then takes points back from "
+                    "your lowest-priority stats (the optimizer's priority bars) so your AP still adds up.")
+        for col_, n in zip(st.columns(len(todo)), todo):
+            col_.button(f"✨ Unlock {n}", key=f"smart_{arch_name}_{n}", width="stretch",
+                        on_click=_smart_unlock, args=(n,),
+                        help=f"Needs {_status(res.specializations[n])}. Keeps your slotted PlayStyles' "
+                             "requirements and pace at 90+.")
 
 if view == "saved":
     if not ss["email"]:

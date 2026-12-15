@@ -26,6 +26,13 @@ CSS = """
 .head { display:flex; flex-wrap:wrap; align-items:center; gap:14px 22px; margin:0 0 14px; }
 .ap { font-size:1.3rem; font-weight:700; }
 .ap.over { color:#ef4444; }
+.apbox { border:1px solid rgba(128,128,128,.35); border-radius:10px; padding:10px 12px; margin-top:4px; }
+.apbox .big { font-size:1.25rem; font-weight:800; font-variant-numeric:tabular-nums; }
+.apbox .sub { font-size:.8rem; opacity:.75; margin-top:2px; }
+.apbox.over { border-color:#ef4444; background:rgba(239,68,68,.12); }
+.apbox.over .big { color:#ef4444; }
+.apbox.full .big { color:#22c55e; }
+.board.over .btn.plus:not(:disabled) { color:#ef4444; border-color:#ef4444; border-style:solid; opacity:.85; }
 .legend { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:.88rem; opacity:.85; }
 .legend span { display:inline-flex; align-items:center; gap:5px; }
 .legend i { width:14px; height:10px; border-radius:2px; display:inline-block; }
@@ -99,6 +106,7 @@ export default function(component) {
   };
 
   // Header: live AP + legend
+  let apBox = null;
   const head = document.createElement('div'); head.className = 'head';
   const ap = document.createElement('div'); ap.className = 'ap'; head.appendChild(ap);
   const legend = document.createElement('div'); legend.className = 'legend';
@@ -113,6 +121,15 @@ export default function(component) {
     const left = data.budget - spent();
     ap.textContent = `AP left ${left.toLocaleString()} / ${data.budget.toLocaleString()}`;
     ap.classList.toggle('over', left < 0);
+    // Second AP readout in the space under Passing, and red + buttons, so going over is obvious mid-tweak.
+    root.classList.toggle('over', left < 0);
+    if (apBox) {
+      apBox.classList.toggle('over', left < 0); apBox.classList.toggle('full', left === 0);
+      apBox.querySelector('.big').textContent = left < 0 ? `Over by ${(-left).toLocaleString()} AP`
+        : left === 0 ? 'All AP spent' : `${left.toLocaleString()} AP left`;
+      apBox.querySelector('.sub').textContent = left < 0 ? 'Take points back with − (or drag a bar left) until this is 0.'
+        : `of ${data.budget.toLocaleString()} for this level`;
+    }
     // Fade every + that costs more than what's left.
     for (const b of root.querySelectorAll('.btn.plus')) {
       const c = Number(b.dataset.cost || 0);
@@ -211,6 +228,13 @@ export default function(component) {
         drawRow(n);
       }
     }
+  }
+  // AP readout under Passing (the shortest column).
+  const pi = data.columns.findIndex(col => col.some(([g]) => g === 'Passing'));
+  if (pi >= 0) {
+    apBox = document.createElement('div'); apBox.className = 'apbox';
+    apBox.innerHTML = '<div class="big"></div><div class="sub"></div>';
+    cols.children[pi].appendChild(apBox);
   }
   // Other: Skill Moves / Weak Foot, in the same column as Defending (like in game).
   if (Object.keys(S).length) {

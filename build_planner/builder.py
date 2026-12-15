@@ -831,3 +831,129 @@ def optimize_role(rules: Rules, profile: Profile, roles: dict, archetype: str, r
         specialization=r.get("specialization") if specialization == ROLE_DEFAULT else specialization,
         accelerate=r.get("accelerate") if accelerate == ROLE_DEFAULT else accelerate,
         seed=seed)
+
+
+# --- Smart unlock ----------------------------------------------------------------
+
+@dataclass
+class UnlockResult:
+    bought: dict[str, int]
+    added: dict[str, int]      # points added to meet the requirements
+    removed: dict[str, int]    # points taken back to pay for them
+    lost: list[str]            # PlayStyles / minimums that had to give way (empty if none)
+    ap_left: int
+
+
+def smart_unlock(rules: Rules, profile: Profile, build: Build, target: str, roles: dict | None = None,
+                 priorities: dict[str, int] | None = None, extra: dict[str, int] | None = None,
+                 downplay: list[str] | None = None) -> UnlockResult:
+    """Meet a Specialization's (or PlayStyle's) requirements, then take points back from
+    the stats the priorities care least about until the build fits the AP budget again.
+
+    Each step removes the point that costs the least 'value' per AP refunded, the
+    reverse of how the optimizer spends. Requirements of the target, the build's slotted
+    PlayStyles, protected minimums (pace 90) and the priorities' minimums are kept; if that's
+    impossible they give way in reverse order and are listed in `lost`.
+    """
+    arch = rules.archetypes[build.archetype]
+    reqs = (arch.specializations[target]["reqs"] if target in arch.specializations
+            else rules.playstyles[target])
+    bought = {a: v for a, v in build.bought.items() if v > 0}
+    added = {}
+    for a, need in reqs.items():
+        cur = arch.attrs[a].start + bought.get(a, 0)
+        if cur < need:
+            bought[a] = need - arch.attrs[a].start
+            added[a] = need - cur
+
+    if roles and priorities is not None:
+        floors, weights, full_to, _ = priority_settings(roles, priorities, extra, build.archetype, downplay)
+        protect = dict(roles.get("protected_minimums", {}))
+    else:
+        floors, weights, full_to, protect = {}, default_weights(arch), {}, {}
+    base_res = evaluate(rules, profile, Build(**{**build.__dict__, "bought": bought}))
+    final, budget = dict(base_res.final_values), base_res.ap_budget
+    over = base_res.ap_spent - budget
+
+    keep_ps = {}
+    for p in build.playstyles:
+        for a, v in rules.playstyles.get(p, {}).items():
+            keep_ps[a] = max(keep_ps.get(a, 0), v)
+
+    def candidates(level):
+        out = []
+        for a, at in arch.attrs.items():
+            b = bought.get(a, 0)
+            if b <= 0:
+                continue
+            bv = at.start + b
+            if bv - 1 < reqs.get(a, 0):
+                continue  # never undo the thing we're unlocking
+            if level < 3 and bv - 1 < keep_ps.get(a, 0):
+                continue
+            if level < 2 and final[a] - 1 < protect.get(a, 0):
+                continue
+            if level < 1 and final[a] - 1 < floors.get(a, 0):
+                continue
+            refund = point_cost(bv, at.tier)
+            loss = weights.get(a, 0.0) * _point_value(final[a], full_to.get(a, 89))
+            short = floors.get(a, 0) - (final[a] - 1)
+            if short > 0:  # below its minimum: spread the shortfall instead of gutting one stat
+                loss = max(loss, 0.5) * (1 + short)
+            out.append((loss / refund, -final[a], a))
+        return out
+
+    removed, lost, level = {}, [], 0
+    while over > 0:
+        c = candidates(level)
+        if not c:
+            if level >= 3:
+                break
+            level += 1
+            continue
+        _, _, a = min(c)
+        at = arch.attrs[a]
+        over -= point_cost(at.start + bought[a], at.tier)
+        bought[a] -= 1
+        final[a] -= 1
+        removed[a] = removed.get(a, 0) + 1
+        if not bought[a]:
+            del bought[a]
+    # The last point taken back can overshoot; spend what's left on the most useful stats.
+    lim = (roles or {}).get("limits", {})
+    max_final, no_limit = lim.get("max_final", MAX_VALUE), set(lim.get("no_limit", []))
+    while over < 0:
+        best = None
+        for a, at in arch.attrs.items():
+            bv = at.start + bought.get(a, 0)
+            if bv >= at.cap or (a not in no_limit and final[a] >= max_final) or weights.get(a, 0) <= 0:
+                continue
+            cost = point_cost(bv + 1, at.tier)
+            if cost > -over:
+                continue
+            gain = weights[a] * _point_value(final[a] + 1, full_to.get(a, 89))
+            if floors.get(a, 0) > final[a]:
+                gain *= 2
+            if best is None or gain / cost > best[0]:
+                best = (gain / cost, a, cost)
+        if best is None:
+            break
+        _, a, cost = best
+        bought[a] = bought.get(a, 0) + 1
+        final[a] += 1
+        over += cost
+        if removed.get(a):
+            removed[a] -= 1
+            if not removed[a]:
+                del removed[a]
+        else:
+            added[a] = added.get(a, 0) + 1
+    if level and over <= 0:
+        # Only report what actually broke.
+        chk = evaluate(rules, profile, Build(**{**build.__dict__, "bought": bought}))
+        lost = [p for p in build.playstyles if p in chk.playstyles and not chk.playstyles[p]["met"]]
+        lost += [f"{a} {chk.final_values[a]}" for a, v in protect.items() if chk.final_values[a] < v]
+        if level >= 1:
+            lost += [f"{a} {chk.final_values[a]} (min {v})" for a, v in floors.items()
+                     if chk.final_values[a] < v and a not in protect]
+    return UnlockResult(bought, added, removed, lost, -over)
