@@ -30,6 +30,14 @@ def level_text(fl: B.FacilityLevel) -> str:
     return ", ".join(parts)
 
 
+def totals_text(cat: dict, levels: dict[str, int]) -> str:
+    """Everything a set of facility levels adds up to: '+7 Reactions, +5 Acceleration, ..., Pinged Pass'."""
+    fac = B.club_facilities(cat, {f: lv for f, lv in levels.items() if f in cat})
+    adds = [f"+{v} {a}" for a, v in sorted(fac.attributes.items(), key=lambda kv: (-kv[1], kv[0]))]
+    adds += [p + ("+" if p in fac.plus else "") + " PlayStyle" for p in fac.playstyles]
+    return ", ".join(adds)
+
+
 def summary_lines(cat: dict, levels: dict[str, int]) -> list[str]:
     return [f"**{f}** L{lv}: {level_text(cat[f][lv - 1])}" for f, lv in levels.items() if lv and f in cat]
 
@@ -205,6 +213,8 @@ def editor(ctx: dict):
         st.warning(ss["dlg_msg"])
     if ss.get("dlg_note"):
         st.success(ss["dlg_note"])
+    with st.container(border=True):
+        st.markdown("**Your facilities add up to:** " + (totals_text(cat, levels) or "nothing yet. Pick some below."))
 
     gains = FV.marginal(rules, roles, rbs, cat, levels, ps_ap, _PS_CACHE)
     others_used = {f: used - (cat[f][levels[f] - 1].cost if levels[f] else 0) for f in cat}

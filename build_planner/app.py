@@ -144,10 +144,7 @@ def _club_text(c: dict) -> tuple[str, list[str], str]:
     """Heading, one line per facility, and what they add up to."""
     head = f"{c['name']} · {FUI.money(B.club_cost(FAC_CAT, c['levels']))} of {FUI.money(c['budget'])} budget"
     lines = [f"{f} L{lv} · {FUI.level_text(FAC_CAT[f][lv - 1])}" for f, lv in c["levels"].items() if f in FAC_CAT]
-    fac = B.club_facilities(FAC_CAT, c["levels"])
-    adds = [f"+{v} {a}" for a, v in sorted(fac.attributes.items(), key=lambda kv: (-kv[1], kv[0]))]
-    adds += [p + ("+" if p in fac.plus else "") for p in fac.playstyles]
-    return head, lines, ", ".join(adds)
+    return head, lines, FUI.totals_text(FAC_CAT, c["levels"])
 
 
 MASTERY_BRACKETS = {0: "Under 10", 10: "10–29", 30: "30–54", 55: "55+"}
