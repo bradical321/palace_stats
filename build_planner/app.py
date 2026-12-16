@@ -3,6 +3,7 @@ the optimizer plan a level-70 one for a role. Game rules: builder.py / builder_d
 
 Run: streamlit run app.py   (from build_planner/)
 """
+import dataclasses
 import importlib
 import os
 import random
@@ -117,6 +118,36 @@ def _store_club(prof: dict):
 
 if "club" not in ss:
     _use_club(FUI.PALACE, *_club_source(FUI.PALACE))
+
+
+def _club_snapshot() -> dict:
+    """The facilities in use now, saved with a build so its cheat sheet shows what it was made with."""
+    return {"name": ss["club"], "budget": int(ss["club_budget"]),
+            "levels": {k: int(v) for k, v in ss["club_levels"].items() if v}}
+
+
+def _build_club(bd: dict, own: bool = True) -> dict | None:
+    """The facilities a saved or shared build was made with. Builds saved before facilities
+    were stored: Palace (or, for your own builds, your club of that name); otherwise unknown."""
+    snap = bd.get("facilities")
+    if isinstance(snap, dict) and "levels" in snap:
+        return {"name": snap.get("name") or bd.get("club") or FUI.CUSTOM, "budget": int(snap.get("budget") or 0),
+                "levels": {k: int(v) for k, v in snap["levels"].items() if int(v)}}
+    name = bd.get("club") or FUI.PALACE
+    if name == FUI.PALACE or (own and name in (ss.get("profile") or {}).get("clubs", {})):
+        b_, lv_ = _club_source(name)
+        return {"name": name, "budget": b_, "levels": lv_}
+    return None
+
+
+def _club_text(c: dict) -> tuple[str, list[str], str]:
+    """Heading, one line per facility, and what they add up to."""
+    head = f"{c['name']} · {FUI.money(B.club_cost(FAC_CAT, c['levels']))} of {FUI.money(c['budget'])} budget"
+    lines = [f"{f} L{lv} · {FUI.level_text(FAC_CAT[f][lv - 1])}" for f, lv in c["levels"].items() if f in FAC_CAT]
+    fac = B.club_facilities(FAC_CAT, c["levels"])
+    adds = [f"+{v} {a}" for a, v in sorted(fac.attributes.items(), key=lambda kv: (-kv[1], kv[0]))]
+    adds += [p + ("+" if p in fac.plus else "") for p in fac.playstyles]
+    return head, lines, ", ".join(adds)
 
 
 MASTERY_BRACKETS = {0: "Under 10", 10: "10–29", 30: "30–54", 55: "55+"}
@@ -308,8 +339,8 @@ with st.sidebar:
         else:
             st.caption("Load or create a profile above to save these.")
 
-    # --- Club admin: edit the club's facilities --------------------------------------
-    with st.expander("Club admin"):
+    # --- Admin: the Palace preset and shared-build moderation ------------------------
+    with st.expander("Admin"):
         expected = _setting("PLANNER_ADMIN_PASSWORD") or _setting("FC_ADMIN_PASSWORD")
         if not ss.get("admin_ok"):
             pw = st.text_input("Admin password", type="password", key="admin_pw")
@@ -319,9 +350,9 @@ with st.sidebar:
                     st.rerun()
                 st.error("Wrong password." if expected else "No admin password is configured.")
         else:
-            st.caption("Admin unlocked. To change Palace's facilities, pick **Palace** under Club facilities, "
-                       "press ✏️ Edit facilities and use **Save as the Palace preset**. Shared builds show who "
-                       "shared them.")
+            st.caption("Admin unlocked. You can now:\n- change the **Palace** preset everyone sees: pick Palace "
+                       "under Club facilities, ✏️ Edit facilities, **Save as Palace preset**;\n- see who shared "
+                       "each shared build and 🗑 delete junk ones.")
 
 profile = B.Profile(archetype_levels={a: l for a, l in levels.items() if l},
                     facilities=_fac)
@@ -572,7 +603,7 @@ def save_build_ui(key: str):
             return
         ss["profile"]["builds"][name.strip()] = {**P.build_to_dict(
             B.Build(arch_name, level, height, weight, dict(bought), ss["equipped"].get(arch_name, []),
-                    dict(stars), dict(spec_eq))), "club": ss["club"]}
+                    dict(stars), dict(spec_eq))), "club": ss["club"], "facilities": _club_snapshot()}
         if safe_save("the build", lambda: P.save_profile(STORAGE, ss["email"], ss["profile"])):
             ss["note"] = ("ok", f"Saved build **{name.strip()}**.")
             st.rerun()
@@ -657,15 +688,20 @@ def build_from_dict(bd: dict) -> B.Build:
                    {k: int(v) for k, v in bd.get("stars", {}).items()}, dict(bd.get("spec_equip") or {}))
 
 
-def cheat_sheet_button(build: B.Build, title: str, key: str, label="📄 Cheat sheet", **kw):
-    """Download a PNG of the build to follow in game (made only when clicked)."""
-    club = ss["club"]  # read now: the callable runs on another thread
-    st.download_button(label, data=lambda: CS.png_bytes(CS.render(RULES, profile, build, title, club=club)),
+def cheat_sheet_button(build: B.Build, title: str, key: str, label="📄 Cheat sheet", club: dict | None = None, **kw):
+    """Download a PNG of the build to follow in game (made only when clicked). club: the
+    facilities the build was saved with (default: the ones in use now)."""
+    c = club or _club_snapshot()  # read now: the callable runs on another thread
+    head, lines, total = _club_text(c)
+    prof = dataclasses.replace(profile, facilities=B.club_facilities(FAC_CAT, c["levels"]))
+    st.download_button(label, data=lambda: CS.png_bytes(CS.render(RULES, prof, build, title, club=c["name"],
+                                                                   fac_head=head, fac_lines=lines,
+                                                                   fac_total="Adds up to: " + (total or "nothing"))),
                        file_name=f"{re.sub(r'[^A-Za-z0-9]+', '_', title).strip('_') or 'build'}_cheat_sheet.png",
                        mime="image/png", key=key, on_click="ignore",
                        help="A picture of the build to keep on your phone while you set it up in game: "
                             "the value to buy each attribute up to, the total after masteries, body and "
-                            "facilities, and your PlayStyles.", **kw)
+                            "facilities, the facilities it was made with, and your PlayStyles.", **kw)
 
 
 b1, b2, b3 = st.columns(3)
@@ -896,7 +932,8 @@ def my_builds():
                 ss["pending_view"] = "attr"
                 st.rerun()
             with r3:
-                cheat_sheet_button(build_from_dict(bd), n, f"cs_{n}", label="📄 Sheet", width="stretch")
+                cheat_sheet_button(build_from_dict(bd), n, f"cs_{n}", label="📄 Sheet", width="stretch",
+                                   club=_build_club(bd))
             with r4.popover("🔗 Share", width="stretch"):
                 st.caption("Shared builds show the archetype and your description to everyone. "
                            "Your profile name isn't shown. Sharing again updates the shared copy.")
@@ -933,7 +970,7 @@ def shared_list():
     pick = c_f.selectbox("Archetype", opts, key="shared_filter",
                          format_func=lambda a: f"All archetypes ({len(allb)})" if a == "All" else f"{a} ({counts[a]})")
     c_n.caption("Builds other players shared. Load one to tweak it, or save a copy to your builds. "
-                "Totals use your own archetype levels and facilities." + (" **Admin:** you see who shared each one."
+                "Loading one keeps your own club facilities; the cheat sheet shows the ones it was made with." + (" **Admin:** you see who shared each one."
                                                                           if admin else ""))
     rows = [s_ for s_ in allb if pick == "All" or s_["archetype"] == pick]
     if not rows:
@@ -955,6 +992,13 @@ def shared_list():
             t1.caption(("⭐ " + ", ".join(specs) + " · " if specs else "") + ("PlayStyles: " + ", ".join(ps_)
                        if ps_ else "No PlayStyles picked") + f" · shared {s_['shared_at'][:10]}"
                        + (f" · by **{s_['shared_by']}**" if admin else ""))
+            club_ = _build_club(bd, own=bool(mine))
+            if club_:
+                h_, l_, tot_ = _club_text(club_)
+                t1.caption(f"Facilities: **{h_}** · " + (", ".join(x.split(" · ")[0] for x in l_) or "none")
+                           + (f" → {tot_}" if tot_ else ""))
+            else:
+                t1.caption(f"Facilities: {bd.get('club') or 'not saved with this build'}")
             with t2:
                 a1, a2 = st.columns(2)
                 if a1.button("Load", key=f"sload_{s_['id']}", width="stretch"):
@@ -964,11 +1008,12 @@ def shared_list():
                     st.rerun()
                 with a2:
                     cheat_sheet_button(b_, s_["description"][:40] or b_.archetype, f"scs_{s_['id']}",
-                                       label="📄 Sheet", width="stretch")
+                                       label="📄 Sheet", width="stretch", club=club_)
                 a3, a4 = st.columns(2)
                 if ss["email"] and a3.button("💾 Save copy", key=f"scopy_{s_['id']}", width="stretch"):
                     name = _unique_name(s_["description"].split(".")[0], ss["profile"]["builds"])
-                    ss["profile"]["builds"][name] = {**bd, "saved_at": P.build_to_dict(b_)["saved_at"]}
+                    ss["profile"]["builds"][name] = {**bd, "saved_at": P.build_to_dict(b_)["saved_at"],
+                                                    "club": ss["club"], "facilities": _club_snapshot()}
                     if safe_save("the build", lambda: P.save_profile(STORAGE, ss["email"], ss["profile"])):
                         ss["note"] = ("ok", f"Saved a copy as **{name}** in My builds.")
                         st.rerun()

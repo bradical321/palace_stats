@@ -128,10 +128,26 @@ def _ps_badge(img, d, cx, y, ps, ring, plus=False, caption=None, dim=False):
         d.text((cx, cy + r + 38), caption, font=fc, fill=C_DOWN if dim else DIM, anchor="mt")
 
 
+def _wrap(d, text: str, f, width: int) -> list[str]:
+    out, line = [], ""
+    for w in text.split(" "):
+        t = f"{line} {w}".strip()
+        if line and d.textlength(t, font=f) > width:
+            out.append(line)
+            t = w
+        line = t
+    return out + ([line] if line else [])
+
+
 def render(rules: B.Rules, profile: B.Profile, build: B.Build, title: str | None = None,
-           club: str | None = None) -> Image.Image:
+           club: str | None = None, fac_head: str | None = None, fac_lines: list[str] | None = None,
+           fac_total: str | None = None) -> Image.Image:
+    """fac_head / fac_lines / fac_total: the facilities the build was saved with (a heading,
+    one line per facility, and everything they add up to), listed above the footer."""
     arch = rules.archetypes[build.archetype]
     res = B.evaluate(rules, profile, build)
+    probe = ImageDraw.Draw(Image.new("RGB", (1, 1)))
+    total_lines = _wrap(probe, fac_total, font(22, "Bold"), W - 2 * M) if fac_total else []
 
     groups: list[tuple[str, list[str]]] = []
     for n in rules.attribute_order:
@@ -145,7 +161,8 @@ def render(rules: B.Rules, profile: B.Profile, build: B.Build, title: str | None
     stats_h = 70 + len(groups) * GH + len(rules.attribute_order) * ROW
     ps_h = 560
     foot_h = 150
-    H = header_h + stats_h + ps_h + foot_h
+    fac_h = (90 + 36 * max(1, len(fac_lines or [])) + 32 * len(total_lines) + 20) if fac_head else 0
+    H = header_h + stats_h + ps_h + fac_h + foot_h
     img = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(img)
 
@@ -278,6 +295,26 @@ def render(rules: B.Rules, profile: B.Profile, build: B.Build, title: str | None
     else:
         d.text((M, y + 30), "None picked", font=font(24), fill=FAINT)
     y += 210
+
+    # --- Facilities the build was saved with -------------------------------------------
+    if fac_head:
+        d.line((M, y, W - M, y), fill="#1f2637", width=2)
+        y += 26
+        d.text((M, y), "FACILITIES", font=font(26, "ExtraBold"), fill=TEXT)
+        d.text((M + d.textlength("FACILITIES", font=font(26, "ExtraBold")) + 18, y + 4), fac_head,
+               font=font(22, "Bold"), fill=DIM)
+        y += 50
+        for line in fac_lines or ["None"]:
+            name, _, rest = line.partition(" · ")
+            d.text((M, y), name, font=font(23, "Bold"), fill=TEXT)
+            if rest:
+                d.text((M + 330, y), rest, font=font(22), fill=DIM)
+            y += 36
+        y += 8
+        for line in total_lines:
+            d.text((M, y), line, font=font(22, "Bold"), fill=C_FAC)
+            y += 32
+        y += 20
 
     # --- Footer -----------------------------------------------------------------------
     d.line((M, y, W - M, y), fill="#1f2637", width=2)
