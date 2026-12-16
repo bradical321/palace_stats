@@ -103,8 +103,8 @@ def dots(per_100k: float) -> str:
     return "●" * n + "○" * (5 - n)
 
 
-def _tooltip(f, ls, gains, best, target, ps_ap) -> str:
-    lines = [f"**Worth to {target}**, on top of the other facilities you've picked:", ""]
+def _tooltip(f, ls, gains, best, target, ps_ap, helps: list[str]) -> str:
+    lines = [f"**Average worth to {target}**, on top of the other facilities you've picked:", ""]
     for L, (fl, g) in enumerate(zip(ls, gains), 1):
         mark = " ← best deal" if L == best and g > 0.5 else ""
         lines.append(f"- **L{L} · {money(fl.cost)}**: {level_text(fl)}. Saves ≈{g:.0f} AP "
@@ -113,7 +113,12 @@ def _tooltip(f, ls, gains, best, target, ps_ap) -> str:
               f"threshold). A PlayStyle your build uses or your role wants counts as {ps_ap} AP "
               "(one more slot), 1.5× for Gold, plus any AP it would still cost to unlock. A boost or "
               "PlayStyle you already get from another facility isn't counted again.",
+              "", "Stats a role only tops up with spare AP count half; stats it doesn't use count 0. "
+              "Defence, midfield and attack count equally; in each, the most-played archetypes (Boss, Marauder, "
+              "Maestro, Creator, Spark, Magician) count double.",
               "", "Dots: ● per 1 · 6 · 12 · 18 · 25 AP per 100k at the best level."]
+    if helps:
+        lines[2:2] = [f"**Helps most:** {', '.join(helps)}", ""]
     return "\n".join(lines)
 
 
@@ -128,6 +133,18 @@ def _fill(ctx, budget):
     _set_all(cat, best)
     ss["dlg_note"] = (f"Added {', '.join(added)}: ≈{v_new - v_now:.0f} more AP for {ctx['target']}."
                       if added else "Nothing left in the budget is worth adding.")
+
+
+def _helps(rules, roles, rbs, cat, levels, f, L, ps_ap, n=3) -> list[str]:
+    """The roles a facility level is worth most to, on top of the other picks."""
+    base = {**levels, f: 0}
+    gain = {}
+    for rb in rbs:
+        g = (FV.club_value(rules, roles, [rb], cat, {**base, f: L}, ps_ap, _PS_CACHE)
+             - FV.club_value(rules, roles, [rb], cat, base, ps_ap, _PS_CACHE))
+        if g > 0.5:
+            gain[f"{rb.role} ({rb.archetype})"] = g
+    return [k for k, _ in sorted(gain.items(), key=lambda kv: -kv[1])[:n]]
 
 
 @st.dialog("Club facilities", width="large")
@@ -147,7 +164,8 @@ def editor(ctx: dict):
     with c2:
         st.progress(min(used / budget, 1.0), text=f"**{money(used)}** of {money(budget)} used · "
                                                    f"{money(budget - used)} left")
-        st.caption(f"Dots rate value for money for **{ctx['target']}** (hover the ? for details); PlayStyles in *italics*. Each price is "
+        st.caption(f"Dots rate value for money across **{ctx['target']}**, since a club's facilities apply to every "
+                   "player (hover the ? for details); PlayStyles in *italics*. Each price is "
                    "the facility's total at that level; boosts from different facilities stack. "
                    "🔒 = can't afford it with what's left.")
     left = budget - used
@@ -211,13 +229,14 @@ def editor(ctx: dict):
                     ls = cat[f]
                     per = [gn / (fl.cost / 100_000) for fl, gn in zip(ls, gains[f])]
                     best = max(range(len(per)), key=per.__getitem__) + 1
+                    helps = _helps(rules, roles, rbs, cat, levels, f, best, ps_ap) if max(per) > 0.5 else []
                     stats = ", ".join(dict.fromkeys(a for fl in ls for a in fl.boosts))
                     ps = next((fl.playstyle + ("+" if fl.plus else "") for fl in ls if fl.playstyle), None)
                     n1, n2 = st.columns([5, 7], vertical_alignment="center")
                     n1.markdown(f"**{f}** <span style='letter-spacing:.05em;color:#14b8a6'>{dots(max(per))}"
                                 f"</span><br><span style='font-size:.75rem;opacity:.65'>{stats}"
                                 f"{' · <i>' + ps + '</i>' if ps else ''}</span>", unsafe_allow_html=True,
-                                help=_tooltip(f, ls, gains[f], best, ctx["target"], ps_ap))
+                                help=_tooltip(f, ls, gains[f], best, ctx["target"], ps_ap, helps))
 
                     def label(L, f=f):
                         if not L:

@@ -350,6 +350,23 @@ class Facilities(unittest.TestCase):
         self.assertGreater(FV.club_value(rules, roles, rbs, cat, FV.suggest(rules, roles, rbs, cat, 1_900_000)),
                            FV.club_value(rules, roles, rbs, cat, palace))
 
+    def test_role_weights_even_out_position_groups(self):
+        import facility_value as FV
+        rbs = FV.role_builds(B.load_rules(), B.load_roles())
+        self.assertEqual(set(FV.POSITION_GROUPS["Defence"] + FV.POSITION_GROUPS["Midfield"]
+                             + FV.POSITION_GROUPS["Attack"]), {rb.archetype for rb in rbs})
+        w = FV.role_weights(rbs)
+        by_group, by_arch = {}, {}
+        for rb, x in zip(rbs, w):
+            g = next(k for k, v in FV.POSITION_GROUPS.items() if rb.archetype in v)
+            by_group[g] = by_group.get(g, 0) + x
+            by_arch[rb.archetype] = by_arch.get(rb.archetype, 0) + x
+        for g in by_group.values():
+            self.assertAlmostEqual(g, 1 / 3)
+        self.assertAlmostEqual(by_arch["Boss"], 2 * by_arch["Progressor"])   # key archetypes count double
+        self.assertAlmostEqual(by_arch["Spark"], 2 * by_arch["Finisher"])
+        self.assertAlmostEqual(sum(FV.role_weights(rbs[:1])), 1.0)          # a single build still averages to itself
+
 
 if __name__ == "__main__":
     unittest.main()

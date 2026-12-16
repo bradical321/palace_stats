@@ -6,7 +6,9 @@ Then, for every facility level:
 - Attribute boosts: a +b boost on an attribute the build buys means its last b
   points don't need buying (but never below a PlayStyle / Specialization
   threshold the build relies on, since those count bought points only). The value
-  is what those points cost at that attribute's price tier. Boosting an
+  is what those points cost at that attribute's price tier, times how much the
+  role cares about the stat (1 for its key/core stats, LIGHT_FACTOR for stats it
+  only tops up with spare AP, 0 for stats in no group it uses). Boosting an
   attribute the build doesn't buy is worth 0.
 - PlayStyle: level-70 role builds clear nearly every PlayStyle threshold anyway
   (re-optimizing a role without one of its PlayStyles costs ~0 AP to get it back),
@@ -17,7 +19,10 @@ Then, for every facility level:
   it would still cost to unlock. PlayStyle+ (gold) can't be bought at all, so it
   counts PLUS_FACTOR times.
 
-The headline number is the average over all role presets, and AP per 100k of cost.
+The headline number is the average over all role presets (a club's facilities
+apply to every player in it), weighted so defence, midfield and attack count
+equally and the most-played archetypes (KEY_ARCHETYPES) count double, and AP
+per 100k of cost.
 """
 from __future__ import annotations
 
@@ -29,6 +34,28 @@ import builder as B
 _LOADED_MTIME = os.path.getmtime(__file__)  # app.py reloads this module when the file changes
 
 PLUS_FACTOR = 1.5
+# Rating a club's facilities: defence, midfield and attack count equally; inside each, the
+# most-played archetypes (two per group) count double; an archetype's presets share its weight.
+POSITION_GROUPS = {"Defence": ["Marauder", "Boss", "Progressor"],
+                   "Midfield": ["Disruptor", "Recycler", "Maestro", "Creator"],
+                   "Attack": ["Spark", "Magician", "Finisher", "Target"]}
+KEY_ARCHETYPES = {"Boss", "Marauder", "Maestro", "Creator", "Spark", "Magician"}
+KEY_WEIGHT = 2.0
+
+
+def role_weights(rbs: list["RoleBuild"]) -> list[float]:
+    """Weight of each build in an average (sums to 1)."""
+    group_of = {a: g for g, archs in POSITION_GROUPS.items() for a in archs}
+    n_roles: dict[str, int] = {}
+    for rb in rbs:
+        n_roles[rb.archetype] = n_roles.get(rb.archetype, 0) + 1
+    aw = {a: KEY_WEIGHT if a in KEY_ARCHETYPES else 1.0 for a in n_roles}
+    g_sum: dict[str, float] = {}
+    for a, w in aw.items():
+        g_sum[group_of.get(a, a)] = g_sum.get(group_of.get(a, a), 0) + w
+    n_groups = len(g_sum)
+    return [aw[rb.archetype] / g_sum[group_of.get(rb.archetype, rb.archetype)] / n_roles[rb.archetype] / n_groups
+            for rb in rbs]
 PS_AP = 75  # what one more PlayStyle a role wants is worth, in AP
 
 
@@ -39,6 +66,7 @@ class RoleBuild:
     build: B.Build
     result: B.Result
     pool: list[str]
+    weights: dict[str, float] | None = None  # how much the role cares about each stat (None = all fully)
 
 
 @dataclass
@@ -71,8 +99,19 @@ def role_builds(rules: B.Rules, roles: dict) -> list[RoleBuild]:
                             {a: v - arch.attrs[a].start for a, v in bv.items() if v > arch.attrs[a].start},
                             list(plan.playstyles), dict(plan.outcome.result.stars))
             out.append(RoleBuild(arch_name, r["role"], build, B.evaluate(rules, prof, build),
-                                 list(r.get("playstyles") or [])))
+                                 list(r.get("playstyles") or []), stat_weights(roles, arch_name, r)))
     return out
+
+
+LIGHT_FACTOR = 0.5  # a stat the role only tops up with spare AP (Stamina, Crossing for a CB, ...)
+
+
+def stat_weights(roles: dict, archetype: str, role: dict) -> dict[str, float]:
+    """1 for stats in the role's groups (key/core, or a role target), LIGHT_FACTOR for light
+    stats, 0 for stats in a group the role has Off or in no group (Att. Position, Volleys...)."""
+    _, _, _, tags = B.priority_settings(roles, role["priorities"], role.get("extra"), archetype, role.get("downplay"))
+    return {a: (0.0 if lv == 0 and kind != "extra" else LIGHT_FACTOR if kind == "light" else 1.0)
+            for a, (lv, kind) in tags.items()}
 
 
 def _floors(rules: B.Rules, rb: RoleBuild) -> dict[str, int]:
@@ -87,16 +126,18 @@ def _floors(rules: B.Rules, rb: RoleBuild) -> dict[str, int]:
     return fl
 
 
-def boost_savings(rules: B.Rules, rb: RoleBuild, boosts: dict[str, int], floors: dict[str, int] | None = None) -> int:
-    """AP the build no longer has to spend thanks to these attribute boosts."""
+def boost_savings(rules: B.Rules, rb: RoleBuild, boosts: dict[str, int], floors: dict[str, int] | None = None) -> float:
+    """AP the build no longer has to spend thanks to these attribute boosts, weighted by how
+    much the role cares about each stat."""
     arch = rules.archetypes[rb.archetype]
     floors = _floors(rules, rb) if floors is None else floors
     ap = 0
     for a, b in boosts.items():
         at = arch.attrs[a]
         bv = rb.result.build_values[a]
+        w = 1.0 if rb.weights is None else rb.weights.get(a, 0.0)
         k = max(0, min(b, bv - max(at.start, floors.get(a, 0))))
-        ap += sum(B.point_cost(v, at.tier) for v in range(bv - k + 1, bv + 1))
+        ap += w * sum(B.point_cost(v, at.tier) for v in range(bv - k + 1, bv + 1))
     return ap
 
 
@@ -136,20 +177,20 @@ def value_table(rules: B.Rules, roles: dict, catalog: dict[str, list[B.FacilityL
     catalog = catalog or B.load_facility_catalog()
     rbs = role_builds(rules, roles)
     floors = {id(rb): _floors(rules, rb) for rb in rbs}
+    weights = role_weights(rbs)
     cache: dict = {}
     out = []
     for fac, levels in catalog.items():
         for fl in levels:
             by_role, stat_sum, ps_sum = {}, 0.0, 0.0
-            for rb in rbs:
+            for rb, w in zip(rbs, weights):
                 s = boost_savings(rules, rb, fl.boosts, floors[id(rb)])
                 p = playstyle_value(rules, roles, rb, fl.playstyle, ps_ap, cache) if fl.playstyle else 0
                 p *= PLUS_FACTOR if fl.plus else 1
                 by_role[f"{rb.archetype} · {rb.role}"] = s + p
-                stat_sum += s
-                ps_sum += p
-            n = len(rbs)
-            out.append(FacilityValue(fac, fl.level, fl.cost, stat_sum / n, ps_sum / n, by_role))
+                stat_sum += w * s
+                ps_sum += w * p
+            out.append(FacilityValue(fac, fl.level, fl.cost, stat_sum, ps_sum, by_role))
     return out
 
 
@@ -169,16 +210,18 @@ if __name__ == "__main__":
 
 def club_value(rules: B.Rules, roles: dict, rbs: list[RoleBuild], catalog: dict[str, list[B.FacilityLevel]],
                levels: dict[str, int], ps_ap: float = PS_AP, _cache: dict | None = None) -> float:
-    """Average AP a set of facility levels is worth to these builds (boosts stack; each PlayStyle counts once)."""
+    """Average AP a set of facility levels is worth to these builds (boosts stack; each PlayStyle counts
+    once), weighted by role_weights: position groups equal, key archetypes double."""
     fac = B.club_facilities(catalog, levels)
     if not rbs:
         return 0.0
     total = 0.0
-    for rb in rbs:
-        total += boost_savings(rules, rb, fac.attributes)
+    for rb, w in zip(rbs, role_weights(rbs)):
+        v = boost_savings(rules, rb, fac.attributes)
         for p in fac.playstyles:
-            total += playstyle_value(rules, roles, rb, p, ps_ap, _cache) * (PLUS_FACTOR if p in fac.plus else 1)
-    return total / len(rbs)
+            v += playstyle_value(rules, roles, rb, p, ps_ap, _cache) * (PLUS_FACTOR if p in fac.plus else 1)
+        total += w * v
+    return total
 
 
 def marginal(rules: B.Rules, roles: dict, rbs: list[RoleBuild], catalog: dict[str, list[B.FacilityLevel]],

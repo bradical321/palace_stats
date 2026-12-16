@@ -620,19 +620,6 @@ def _role_builds(engine_version: float, data_version: float):
     return FV.role_builds(RULES, ROLES)
 
 
-def _this_build_target() -> FV.RoleBuild:
-    """The build on screen as the facilities see it: what you'd buy with no facilities
-    (bought + current facility boosts), and the PlayStyles you use or your role wants."""
-    ref = {}
-    for a_, at in arch.attrs.items():
-        v = at.start + bought.get(a_, 0) + (fac_attrs.get(a_, 0) if bought.get(a_, 0) else 0)
-        if v > at.start:
-            ref[a_] = min(v, at.cap) - at.start
-    b_ = B.Build(arch_name, level, height, weight, ref, list(ss["equipped"].get(arch_name, [])))
-    pool = list(dict.fromkeys(list(b_.playstyles) + list(B.get_role(ROLES, arch_name, ss[role_key]).get("playstyles") or [])))
-    return FV.RoleBuild(arch_name, "this build", b_, B.evaluate(RULES, B.Profile(), b_), pool)
-
-
 def _apply_club(budget: int, levels: dict):
     levels = {k: v for k, v in levels.items() if v}
     src_b, src_l = _club_source(ss["club"])
@@ -675,9 +662,7 @@ if ss.pop("open_fac_editor", False):
         "cat": FAC_CAT, "rules": RULES, "roles": ROLES, "club": ss["club"],
         "user_clubs": sorted((ss["profile"] or {}).get("clubs", {})) if ss["email"] else [],
         "signed_in": bool(ss["email"]), "admin": bool(ss.get("admin_ok")),
-        **({"target": "your build", "target_rbs": [_this_build_target()]} if bought else
-           {"target": f"the {ss[role_key]} {arch_name} preset",
-            "target_rbs": [r_ for r_ in _rbs if r_.archetype == arch_name and r_.role == ss[role_key]]}),
+        "target": f"all {len(_rbs)} role presets", "target_rbs": _rbs,  # a club's facilities apply to every player
         "apply": _apply_club, "save_club": _save_club, "delete_club": _delete_club, "save_palace": _save_palace,
     })
 
