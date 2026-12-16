@@ -53,8 +53,15 @@ def seed(cat: dict, budget: int, levels: dict[str, int]):
     ss["dlg_msg"] = None
 
 
+SKIP = "x"  # picker value: don't use this facility (Fill leaves it out)
+
+
 def _levels(cat) -> dict[str, int]:
-    return {f: int(ss.get(f"dlg_{f}") or 0) for f in cat}
+    return {f: int(v) if (v := ss.get(f"dlg_{f}")) not in (None, SKIP) else 0 for f in cat}
+
+
+def _skipped(cat) -> set[str]:
+    return {f for f in cat if ss.get(f"dlg_{f}") == SKIP}
 
 
 def _guard(cat, f):
@@ -134,12 +141,15 @@ def _tooltip(f, ls, gains, best, target, ps_ap, helps: list[str]) -> str:
 def _fill(ctx, budget):
     """Spend what's left on the facilities worth most to the target, keeping the picks."""
     cat, rules, roles, rbs = ctx["cat"], ctx["rules"], ctx["roles"], ctx["target_rbs"]
-    levels = _levels(cat)
+    levels, skip = _levels(cat), _skipped(cat)
     v_now = FV.club_value(rules, roles, rbs, cat, levels, FV.PS_AP, _PS_CACHE)
-    best = FV.suggest(rules, roles, rbs, cat, budget, FV.PS_AP, start=levels, keep=True, _cache=_PS_CACHE)
+    allowed = {f: ls for f, ls in cat.items() if f not in skip}
+    best = FV.suggest(rules, roles, rbs, allowed, budget, FV.PS_AP, start=levels, keep=True, _cache=_PS_CACHE)
     v_new = FV.club_value(rules, roles, rbs, cat, best, FV.PS_AP, _PS_CACHE)
     added = [f"{f} L{L}" for f, L in best.items() if L != levels.get(f, 0)]
     _set_all(cat, best)
+    for f in skip:
+        ss[f"dlg_{f}"] = SKIP
     ss["dlg_note"] = (f"Added {', '.join(added)}: ≈{v_new - v_now:.0f} more AP for {ctx['target']}."
                       if added else "Nothing left in the budget is worth adding.")
 
@@ -176,7 +186,8 @@ def editor(ctx: dict):
         st.caption(f"Dots rate value for money across **{ctx['target']}**, since a club's facilities apply to every "
                    "player (hover the ? for details); PlayStyles in *italics*. Each price is "
                    "the facility's total at that level; boosts from different facilities stack. "
-                   "🔒 = can't afford it with what's left.")
+                   "🔒 = can't afford it with what's left. 🚫 = don't use it, so Fill leaves it out "
+                   "(Clear all resets these).")
     left = budget - used
     a1, a2, a3, a4 = st.columns([3, 4, 2, 3])
     if a1.button("✅ Use these", type="primary", width="stretch",
@@ -243,17 +254,20 @@ def editor(ctx: dict):
                     helps = _helps(rules, roles, rbs, cat, levels, f, best, ps_ap) if max(per) > 0.5 else []
                     stats = ", ".join(dict.fromkeys(a for fl in ls for a in fl.boosts))
                     ps = next((fl.playstyle + ("+" if fl.plus else "") for fl in ls if fl.playstyle), None)
-                    n1, n2 = st.columns([5, 7], vertical_alignment="center")
-                    n1.markdown(f"**{f}** <span style='letter-spacing:.05em;color:#14b8a6'>{dots(max(per))}"
+                    n1, n2 = st.columns([5, 8], vertical_alignment="center")
+                    nm = f"~~{f}~~" if ss.get(f"dlg_{f}") == SKIP else f"**{f}**"
+                    n1.markdown(f"{nm} <span style='letter-spacing:.05em;color:#14b8a6'>{dots(max(per))}"
                                 f"</span><br><span style='font-size:.75rem;opacity:.65'>{stats}"
                                 f"{' · <i>' + ps + '</i>' if ps else ''}</span>", unsafe_allow_html=True,
                                 help=_tooltip(f, ls, gains[f], best, ctx["target"], ps_ap, helps))
 
                     def label(L, f=f):
+                        if L == SKIP:
+                            return "🚫"
                         if not L:
                             return "Off"
                         fl = cat[f][L - 1]
                         lock = "🔒" if others_used[f] + fl.cost > budget else ""
-                        return f"{lock}L{L} · {money(fl.cost)}"
-                    n2.segmented_control(f, [0, 1, 2, 3], key=f"dlg_{f}", format_func=label,
+                        return f"{lock}L{L}·{money(fl.cost)}"
+                    n2.segmented_control(f, [0, 1, 2, 3, SKIP], key=f"dlg_{f}", format_func=label,
                                          label_visibility="collapsed", on_change=_guard, args=(cat, f))
