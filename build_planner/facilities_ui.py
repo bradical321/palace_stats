@@ -121,9 +121,10 @@ def _tooltip(f, ls, gains, best, target, ps_ap, helps: list[str]) -> str:
               f"threshold). A PlayStyle your build uses or your role wants counts as {ps_ap} AP "
               "(one more slot), 1.5× for Gold, plus any AP it would still cost to unlock. A boost or "
               "PlayStyle you already get from another facility isn't counted again.",
-              "", "Stats a role only tops up with spare AP count half; stats it doesn't use count 0. "
-              "Defence, midfield and attack count equally; in each, the most-played archetypes (Boss, Marauder, "
-              "Maestro, Creator, Spark, Magician) count double.",
+              "", "A boost to a stat the role relies on counts in full. A boost to a minor stat for that role "
+              "(e.g. Crossing for a CB) counts half, and a stat the role ignores counts nothing.",
+              "", "Value is averaged over typical level-70 builds, with defence, midfield and attack weighted "
+              "equally, so it reflects what the facility is worth to the whole team.",
               "", "Dots: ● per 1 · 6 · 12 · 18 · 25 AP per 100k at the best level."]
     if helps:
         lines[2:2] = [f"**Helps most:** {', '.join(helps)}", ""]
