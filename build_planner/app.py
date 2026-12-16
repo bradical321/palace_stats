@@ -15,7 +15,8 @@ import streamlit as st
 # After a deploy, Streamlit reruns this file but keeps the old versions of the
 # modules below in memory, so new code here can call functions they don't have
 # yet. Reload any whose file changed since it was loaded (dependencies first).
-for _name in ("storage", "builder", "profiles", "board", "priorities_ui", "playstyle_ui", "cheatsheet"):
+for _name in ("storage", "builder", "profiles", "board", "priorities_ui", "playstyle_ui", "cheatsheet",
+              "facility_value", "facilities_ui"):
     _mod = sys.modules.get(_name)
     if _mod is not None and getattr(_mod, "__file__", None):
         if getattr(_mod, "_LOADED_MTIME", None) != os.path.getmtime(_mod.__file__):
@@ -24,6 +25,8 @@ for _name in ("storage", "builder", "profiles", "board", "priorities_ui", "plays
 
 import builder as B  # noqa: E402
 import cheatsheet as CS  # noqa: E402
+import facility_value as FV  # noqa: E402
+import facilities_ui as FUI  # noqa: E402
 import board as _board_mod  # noqa: E402
 import profiles as P  # noqa: E402
 
@@ -75,13 +78,45 @@ ss.setdefault("email", None)     # signed-in profile
 ss.setdefault("profile", None)
 
 
+FAC_CAT = B.load_facility_catalog()
+
+
 @st.cache_data(show_spinner=False)
-def _club_facilities(_v: int):
-    f = P.load_club_facilities(STORAGE)
-    return dict(f.attributes), list(f.playstyles)  # plain data: safe across code reloads
+def _palace_club(ver: int):
+    return P.load_club(STORAGE)  # (budget, {facility: level}); plain data, safe across code reloads
 
 
-CLUB_FAC = B.Facilities(*_club_facilities(ss["fac_ver"]))
+def _club_source(name: str, prof: dict | None = None) -> tuple[int, dict]:
+    """Budget and levels of a club by name: the Palace preset, a saved club, or Custom."""
+    prof = prof if prof is not None else ss.get("profile")
+    if name == FUI.PALACE:
+        b, lv = _palace_club(ss["fac_ver"])
+        return int(b), dict(lv)
+    c = (prof or {}).get("clubs", {}).get(name) or ((prof or {}).get("custom_club") if name == FUI.CUSTOM else None)
+    if c:
+        return int(c["budget"]), {k: int(v) for k, v in c["levels"].items()}
+    if name == FUI.CUSTOM and "club_levels" in ss:
+        return int(ss["club_budget"]), dict(ss["club_levels"])
+    b, lv = _palace_club(ss["fac_ver"])
+    return int(b), dict(lv)
+
+
+def _use_club(name: str, budget: int, levels: dict, set_picker: bool = True):
+    ss["club"], ss["club_budget"], ss["club_levels"] = name, int(budget), {k: v for k, v in levels.items() if v}
+    if set_picker:
+        ss["pending_club_pick"] = name
+
+
+def _store_club(prof: dict):
+    """Remember the picked club on the profile (Custom keeps its levels)."""
+    prof["club"] = ss["club"]
+    if ss["club"] == FUI.CUSTOM:
+        prof["custom_club"] = {"budget": ss["club_budget"], "levels": dict(ss["club_levels"])}
+    prof.pop("facilities_off", None)
+
+
+if "club" not in ss:
+    _use_club(FUI.PALACE, *_club_source(FUI.PALACE))
 
 
 MASTERY_BRACKETS = {0: "Under 10", 10: "10–29", 30: "30–54", 55: "55+"}
@@ -95,11 +130,10 @@ def _apply_profile(prof: dict):
     """Push a loaded profile into the setup widgets (must run before they draw)."""
     for a in ARCHS:
         ss[f"lvl_{a}"] = _bracket(prof["archetype_levels"].get(a, 0))
-    off = set(prof.get("facilities_off", []))
-    for n in CLUB_FAC.attributes:
-        ss[f"fac_{n}"] = n not in off
-    for ps_ in CLUB_FAC.playstyles:
-        ss[f"facps_{ps_}"] = ps_ not in off
+    name = prof.get("club", FUI.PALACE)
+    if name not in (FUI.PALACE, FUI.CUSTOM) and name not in prof.get("clubs", {}):
+        name = FUI.PALACE
+    _use_club(name, *_club_source(name, prof))
 
 
 def _apply_build(bd: dict):
@@ -167,12 +201,10 @@ def safe_save(what: str, fn) -> bool:
         return False
 
 
-def _current_setup() -> tuple[dict, list]:
-    """Archetype levels and unticked facilities as they're set right now."""
+def _current_setup() -> dict:
+    """Archetype levels as they're set right now."""
     lv = {a: int(ss.get(f"lvl_{a}") or 0) for a in ARCHS}
-    off = [n for n in CLUB_FAC.attributes if not ss.get(f"fac_{n}", True)] + \
-          [p for p in CLUB_FAC.playstyles if not ss.get(f"facps_{p}", True)]
-    return {a: l for a, l in lv.items() if l}, off
+    return {a: l for a, l in lv.items() if l}
 
 
 def signin_form(form_key: str):
@@ -198,7 +230,8 @@ def signin_form(form_key: str):
             return
         if create:
             prof = P.empty_profile()
-            prof["archetype_levels"], prof["facilities_off"] = _current_setup()
+            prof["archetype_levels"] = _current_setup()
+            _store_club(prof)
             if not safe_save("the new profile", lambda: P.save_profile(STORAGE, name, prof)):
                 return
         ss["email"], ss["profile"] = name, prof
@@ -236,27 +269,40 @@ with st.sidebar:
             levels[a] = st.segmented_control(
                 f"{a} · {m1} / {m2}", list(MASTERY_BRACKETS), format_func=MASTERY_BRACKETS.get,
                 key=f"lvl_{a}", width="stretch") or 0
-    with st.expander("Current Palace facilities"):
-        st.caption("Palace's current facilities. Untick any you want to plan without.")
-        fac_attrs = {}
-        for n, v in CLUB_FAC.attributes.items():
-            ss.setdefault(f"fac_{n}", True)
-            if st.checkbox(f"+{v} {n}", key=f"fac_{n}"):
-                fac_attrs[n] = v
-        fac_styles = []
-        for p in CLUB_FAC.playstyles:
-            ss.setdefault(f"facps_{p}", True)
-            if st.checkbox(f"{p} PlayStyle", key=f"facps_{p}"):
-                fac_styles.append(p)
+    if (pcp := ss.pop("pending_club_pick", None)) is not None:
+        ss["club_pick"] = pcp
+    _user_clubs = sorted((ss["profile"] or {}).get("clubs", {})) if ss["email"] else []
+    _club_names = [FUI.PALACE] + _user_clubs + [FUI.CUSTOM]
+    if ss.get("club_pick") not in _club_names:
+        ss["club_pick"] = ss["club"] if ss["club"] in _club_names else FUI.PALACE
+
+    def _pick_club():
+        _use_club(ss["club_pick"], *_club_source(ss["club_pick"]), set_picker=False)
+        ss["note"] = None
+
+    st.selectbox("Club facilities", _club_names, key="club_pick", on_change=_pick_club,
+                 help="Palace's facilities, a club you saved to your profile, or Custom to try your own mix.")
+    with st.expander("Facilities in this club"):
+        _used = B.club_cost(FAC_CAT, ss["club_levels"])
+        st.progress(min(_used / ss["club_budget"], 1.0),
+                    text=f"{FUI.money(_used)} of {FUI.money(ss['club_budget'])} budget used")
+        for _line in FUI.summary_lines(FAC_CAT, ss["club_levels"]) or ["No facilities."]:
+            st.caption(_line)
+        if st.button("✏️ Edit facilities", width="stretch",
+                     help="Change levels within the budget (with a value rating for each facility), fill what's left, "
+                          "or save the club to your profile."):
+            FUI.seed(FAC_CAT, ss["club_budget"], ss["club_levels"])
+            ss["open_fac_editor"] = True
+    _fac = B.club_facilities(FAC_CAT, ss["club_levels"])
+    fac_attrs, fac_styles = dict(_fac.attributes), list(_fac.playstyles)
 
     with save_slot:
         if ss["email"]:
             if st.button("💾 Save setup", type="primary", width="stretch",
-                         help="Saves your archetype levels and facility ticks to your profile."):
+                         help="Saves your archetype levels and the club you picked to your profile."):
                 prof = ss["profile"]
                 prof["archetype_levels"] = {a: l for a, l in levels.items() if l}
-                prof["facilities_off"] = [n for n in CLUB_FAC.attributes if n not in fac_attrs] + \
-                                         [p for p in CLUB_FAC.playstyles if p not in fac_styles]
+                _store_club(prof)
                 if safe_save("your setup", lambda: P.save_profile(STORAGE, ss["email"], prof)):
                     st.toast("Setup saved")
         else:
@@ -273,42 +319,12 @@ with st.sidebar:
                     st.rerun()
                 st.error("Wrong password." if expected else "No admin password is configured.")
         else:
-            st.caption("Current Palace facilities, which everyone starts from. One row per boost or PlayStyle.")
-            fac_df = pd.DataFrame(
-                [{"Kind": "attribute", "Name": n, "Value": v} for n, v in CLUB_FAC.attributes.items()]
-                + [{"Kind": "playstyle", "Name": p, "Value": None} for p in CLUB_FAC.playstyles])
-            edited = st.data_editor(
-                fac_df, num_rows="dynamic", hide_index=True, width="stretch", key=f"fac_editor_{ss['fac_ver']}",
-                column_config={
-                    "Kind": st.column_config.SelectboxColumn(options=["attribute", "playstyle"], required=True),
-                    "Name": st.column_config.SelectboxColumn(options=RULES.attribute_order + list(RULES.playstyles),
-                                                             required=True),
-                    "Value": st.column_config.NumberColumn(min_value=1, max_value=10, step=1,
-                                                           help="Boost size (attributes only)"),
-                })
-            if st.button("Save club facilities", type="primary", width="stretch"):
-                attrs, styles, bad = {}, [], []
-                for _, r in edited.dropna(subset=["Kind", "Name"]).iterrows():
-                    if r["Kind"] == "attribute":
-                        if r["Name"] in RULES.attribute_order and pd.notna(r["Value"]):
-                            attrs[r["Name"]] = int(r["Value"])
-                        else:
-                            bad.append(r["Name"])
-                    elif r["Name"] in RULES.playstyles:
-                        styles.append(r["Name"])
-                    else:
-                        bad.append(r["Name"])
-                if bad:
-                    st.error(f"Fix these rows: {', '.join(map(str, bad))}")
-                else:
-                    if safe_save("club facilities",
-                                 lambda: P.save_club_facilities(STORAGE, B.Facilities(attrs, styles))):
-                        ss["fac_ver"] += 1
-                        _club_facilities.clear()  # for everyone, not just this session
-                        st.rerun()
+            st.caption("Admin unlocked. To change Palace's facilities, pick **Palace** under Club facilities, "
+                       "press ✏️ Edit facilities and use **Save as the Palace preset**. Shared builds show who "
+                       "shared them.")
 
 profile = B.Profile(archetype_levels={a: l for a, l in levels.items() if l},
-                    facilities=B.Facilities(fac_attrs, fac_styles))
+                    facilities=_fac)
 
 st.title("Clubs Archetype Optimizer")
 st.caption("FC 27 Season 3 · outfield archetypes")
@@ -480,7 +496,7 @@ with st.expander("⚡ Optimizer: plan a level-70 build", expanded=not ss["bought
     if len(want_ps) > _slots:
         p1.warning(f"Only {_slots} PlayStyle slots; using the first {_slots}.")
         want_ps = want_ps[:_slots]
-    _owned = [f"{p} (Palace facility)" for p in fac_styles] + \
+    _owned = [f"{p} ({ss['club']} facility)" for p in fac_styles] + \
              [f"{p} (signature)" for p in arch.signatures if p not in fac_styles]
     if _owned:
         p1.caption("Already yours, so not in the list: " + ", ".join(_owned) + ".")
@@ -554,9 +570,9 @@ def save_build_ui(key: str):
         if not name.strip():
             st.error("Give the build a name first.")
             return
-        ss["profile"]["builds"][name.strip()] = P.build_to_dict(
+        ss["profile"]["builds"][name.strip()] = {**P.build_to_dict(
             B.Build(arch_name, level, height, weight, dict(bought), ss["equipped"].get(arch_name, []),
-                    dict(stars), dict(spec_eq)))
+                    dict(stars), dict(spec_eq))), "club": ss["club"]}
         if safe_save("the build", lambda: P.save_profile(STORAGE, ss["email"], ss["profile"])):
             ss["note"] = ("ok", f"Saved build **{name.strip()}**.")
             st.rerun()
@@ -568,6 +584,73 @@ m2.metric("AcceleRATE", res.accelerate)
 unlocked_specs = [n for n, s_ in res.specializations.items() if s_["met"]]
 m3.metric("Specialization", ", ".join(unlocked_specs) or "none yet")
 
+@st.cache_resource(show_spinner=False)
+def _role_builds(engine_version: float, data_version: float):
+    return FV.role_builds(RULES, ROLES)
+
+
+def _this_build_target() -> FV.RoleBuild:
+    """The build on screen as the facilities see it: what you'd buy with no facilities
+    (bought + current facility boosts), and the PlayStyles you use or your role wants."""
+    ref = {}
+    for a_, at in arch.attrs.items():
+        v = at.start + bought.get(a_, 0) + (fac_attrs.get(a_, 0) if bought.get(a_, 0) else 0)
+        if v > at.start:
+            ref[a_] = min(v, at.cap) - at.start
+    b_ = B.Build(arch_name, level, height, weight, ref, list(ss["equipped"].get(arch_name, [])))
+    pool = list(dict.fromkeys(list(b_.playstyles) + list(B.get_role(ROLES, arch_name, ss[role_key]).get("playstyles") or [])))
+    return FV.RoleBuild(arch_name, "this build", b_, B.evaluate(RULES, B.Profile(), b_), pool)
+
+
+def _apply_club(budget: int, levels: dict):
+    levels = {k: v for k, v in levels.items() if v}
+    src_b, src_l = _club_source(ss["club"])
+    same = (int(budget), levels) == (src_b, {k: v for k, v in src_l.items() if v})
+    _use_club(ss["club"] if same else FUI.CUSTOM, budget, levels)
+    ss["note"] = None if same else ("ok", "Using your Custom facilities. Save the club to keep it, or pick "
+                                          "another club to go back.")
+
+
+def _save_club(name: str, budget: int, levels: dict) -> bool:
+    ss["profile"].setdefault("clubs", {})[name] = {"budget": int(budget), "levels": {k: v for k, v in levels.items() if v}}
+    _use_club(name, budget, levels)
+    _store_club(ss["profile"])
+    if safe_save("the club", lambda: P.save_profile(STORAGE, ss["email"], ss["profile"])):
+        ss["note"] = ("ok", f"Saved club **{name}**. Pick it any time under Club facilities.")
+        return True
+    return False
+
+
+def _delete_club(name: str):
+    ss["profile"].get("clubs", {}).pop(name, None)
+    _use_club(FUI.PALACE, *_club_source(FUI.PALACE))
+    _store_club(ss["profile"])
+    safe_save("the change", lambda: P.save_profile(STORAGE, ss["email"], ss["profile"]))
+
+
+def _save_palace(budget: int, levels: dict) -> bool:
+    if safe_save("the Palace facilities", lambda: P.save_club(STORAGE, budget, levels)):
+        ss["fac_ver"] += 1
+        _palace_club.clear()  # for everyone, not just this session
+        _use_club(FUI.PALACE, budget, levels)
+        ss["note"] = ("ok", "Saved the Palace preset for everyone.")
+        return True
+    return False
+
+
+if ss.pop("open_fac_editor", False):
+    _rbs = _role_builds(B._LOADED_MTIME, _data_version())
+    FUI.editor({
+        "cat": FAC_CAT, "rules": RULES, "roles": ROLES, "club": ss["club"],
+        "user_clubs": sorted((ss["profile"] or {}).get("clubs", {})) if ss["email"] else [],
+        "signed_in": bool(ss["email"]), "admin": bool(ss.get("admin_ok")),
+        **({"target": "your build", "target_rbs": [_this_build_target()]} if bought else
+           {"target": f"the {ss[role_key]} {arch_name} preset",
+            "target_rbs": [r_ for r_ in _rbs if r_.archetype == arch_name and r_.role == ss[role_key]]}),
+        "apply": _apply_club, "save_club": _save_club, "delete_club": _delete_club, "save_palace": _save_palace,
+    })
+
+
 def build_from_dict(bd: dict) -> B.Build:
     return B.Build(bd["archetype"], int(bd["level"]), int(bd["height"]), int(bd["weight"]),
                    {k: int(v) for k, v in bd.get("bought", {}).items()}, list(bd.get("playstyles", [])),
@@ -576,7 +659,8 @@ def build_from_dict(bd: dict) -> B.Build:
 
 def cheat_sheet_button(build: B.Build, title: str, key: str, label="📄 Cheat sheet", **kw):
     """Download a PNG of the build to follow in game (made only when clicked)."""
-    st.download_button(label, data=lambda: CS.png_bytes(CS.render(RULES, profile, build, title)),
+    club = ss["club"]  # read now: the callable runs on another thread
+    st.download_button(label, data=lambda: CS.png_bytes(CS.render(RULES, profile, build, title, club=club)),
                        file_name=f"{re.sub(r'[^A-Za-z0-9]+', '_', title).strip('_') or 'build'}_cheat_sheet.png",
                        mime="image/png", key=key, on_click="ignore",
                        help="A picture of the build to keep on your phone while you set it up in game: "

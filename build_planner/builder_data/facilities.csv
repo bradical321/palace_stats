@@ -1,0 +1,97 @@
+facility,level,cost,stat1,boost1,stat2,boost2,playstyle,plus
+Equipment Manager,1,200000,Jumping,2,Stamina,2,,
+Equipment Manager,2,600000,Jumping,3,Stamina,3,,
+Equipment Manager,3,1200000,Jumping,4,Stamina,4,Acrobatic,0
+Head Groundskeeper,1,200000,Ball Control,2,Balance,2,,
+Head Groundskeeper,2,600000,Ball Control,5,Balance,5,,
+Head Groundskeeper,3,1200000,Ball Control,5,Balance,5,Press Proven,0
+Performance Analyst,1,200000,Vision,2,Short Pass,2,,
+Performance Analyst,2,600000,Vision,5,Short Pass,5,,
+Performance Analyst,3,1200000,Vision,5,Short Pass,5,Tiki Taka,0
+Scout,1,100000,Att. Position,2,Def. Aware,2,,
+Scout,2,400000,Att. Position,5,Def. Aware,5,,
+Scout,3,1100000,Att. Position,7,Def. Aware,7,Aerial Fortress,0
+Sport Psychologist,1,100000,Composure,2,Aggression,2,,
+Sport Psychologist,2,400000,Composure,5,Aggression,5,,
+Sport Psychologist,3,1100000,Composure,5,Aggression,5,Jockey,0
+Sports Scientist,1,200000,Acceleration,2,Reactions,2,,
+Sports Scientist,2,600000,Acceleration,5,Reactions,5,,
+Sports Scientist,3,1200000,Acceleration,5,Reactions,5,Long Throw,1
+Att. Tactical Coach,1,100000,Att. Position,2,Vision,2,,
+Att. Tactical Coach,2,400000,Att. Position,5,Vision,5,,
+Att. Tactical Coach,3,1100000,Att. Position,5,Vision,5,Incisive Pass,0
+Def. Tactical Coach,1,100000,Interceptions,2,Def. Aware,2,,
+Def. Tactical Coach,2,400000,Interceptions,5,Def. Aware,5,,
+Def. Tactical Coach,3,1100000,Interceptions,5,Def. Aware,5,Anticipate,0
+Fitness Coach,1,200000,Jumping,2,Stamina,2,,
+Fitness Coach,2,600000,Jumping,5,Stamina,5,,
+Fitness Coach,3,1200000,Jumping,5,Stamina,5,Relentless,0
+Passing Coach,1,200000,Long Pass,2,Short Pass,2,,
+Passing Coach,2,600000,Long Pass,5,Short Pass,5,,
+Passing Coach,3,1200000,Long Pass,5,Short Pass,5,Pinged Pass,0
+Shooting Coach,1,300000,Long Shots,2,Finishing,2,,
+Shooting Coach,2,800000,Long Shots,5,Finishing,5,,
+Shooting Coach,3,1400000,Long Shots,5,Finishing,5,Chip Shot,0
+Tackling Coach,1,300000,Stand Tackle,2,Slide Tackle,2,,
+Tackling Coach,2,800000,Stand Tackle,5,Slide Tackle,5,,
+Tackling Coach,3,1400000,Stand Tackle,5,Slide Tackle,5,Slide Tackle,0
+Technical Coach,1,300000,Ball Control,2,Dribbling,2,,
+Technical Coach,2,800000,Ball Control,5,Dribbling,5,,
+Technical Coach,3,1400000,Ball Control,5,Dribbling,5,Technical,0
+Agility Poles,1,300000,Agility,2,Dribbling,2,,
+Agility Poles,2,800000,Agility,5,Dribbling,5,,
+Agility Poles,3,1400000,Agility,5,Dribbling,5,Enforcer,0
+Finishing Net,1,300000,Finishing,2,Curve,2,,
+Finishing Net,2,800000,Finishing,5,Curve,5,,
+Finishing Net,3,1400000,Finishing,5,Curve,5,Finesse Shot,0
+Football Tennis Net,1,100000,Volleys,2,Heading Acc.,2,,
+Football Tennis Net,2,400000,Volleys,5,Heading Acc.,5,,
+Football Tennis Net,3,1100000,Volleys,5,Heading Acc.,5,Precision Header,0
+GPS Vests,1,200000,Stamina,2,Att. Position,2,,
+GPS Vests,2,600000,Stamina,5,Att. Position,5,,
+GPS Vests,3,1200000,Stamina,7,Att. Position,7,Slide Tackle,0
+Mini Goals,1,300000,Finishing,2,Short Pass,2,,
+Mini Goals,2,800000,Finishing,5,Short Pass,5,,
+Mini Goals,3,1400000,Finishing,5,Short Pass,5,Gamechanger,0
+Rebounders,1,100000,Reactions,2,Volleys,2,,
+Rebounders,2,400000,Reactions,5,Volleys,5,,
+Rebounders,3,1100000,Reactions,5,Volleys,5,Inventive,0
+Set Piece Mannequins,1,200000,FK Acc.,2,Penalties,2,,
+Set Piece Mannequins,2,600000,FK Acc.,5,Penalties,5,,
+Set Piece Mannequins,3,1200000,FK Acc.,5,Penalties,5,Dead Ball,0
+Speed Parachute,1,300000,Acceleration,1,Sprint Speed,1,,
+Speed Parachute,2,800000,Acceleration,2,Sprint Speed,2,,
+Speed Parachute,3,1400000,Acceleration,3,Sprint Speed,3,Quick Step,0
+Compression Boots,1,200000,Shot Power,1,Strength,1,,
+Compression Boots,2,600000,Shot Power,2,Strength,2,,
+Compression Boots,3,1200000,Shot Power,3,Strength,3,Low Driven Shot,0
+Running Track,1,300000,Sprint Speed,1,Stamina,1,,
+Running Track,2,800000,Sprint Speed,2,Stamina,2,,
+Running Track,3,1400000,Sprint Speed,3,Stamina,3,Rapid,0
+Training Pitch,1,200000,Crossing,2,Long Pass,2,,
+Training Pitch,2,600000,Crossing,5,Long Pass,5,,
+Training Pitch,3,1200000,Crossing,5,Long Pass,5,Whipped Pass,0
+Weight Room,1,200000,Jumping,2,Strength,2,,
+Weight Room,2,600000,Jumping,5,Strength,5,,
+Weight Room,3,1200000,Jumping,5,Strength,5,Bruiser,0
+Yoga Instructor,1,200000,Composure,2,Balance,2,,
+Yoga Instructor,2,600000,Composure,5,Balance,5,,
+Yoga Instructor,3,1200000,Composure,5,Balance,5,First Touch,0
+VR Room,1,200000,Finishing,2,Short Pass,3,,
+VR Room,2,600000,Finishing,4,Short Pass,5,,
+VR Room,3,1200000,Finishing,5,Short Pass,5,Long Throw,1
+Passing Drill,1,200000,Interceptions,3,Long Pass,2,,
+Passing Drill,2,600000,Interceptions,5,Long Pass,5,,
+Passing Drill,3,1200000,Interceptions,5,Long Pass,5,Intercept,0
+Low Driven Drill,1,200000,Balance,2,Vision,3,,
+Low Driven Drill,2,600000,Balance,5,Vision,5,,
+Low Driven Drill,3,1200000,Balance,5,Vision,5,Long Ball Pass,0
+Strength Drill,1,300000,Strength,2,Stand Tackle,2,,
+Strength Drill,2,800000,Strength,4,Stand Tackle,4,,
+Strength Drill,3,1400000,Strength,4,Stand Tackle,4,Block,0
+Agility Drill,1,300000,Agility,2,Ball Control,2,,
+Agility Drill,2,800000,Agility,3,Ball Control,4,,
+Agility Drill,3,1400000,Agility,3,Ball Control,4,Trickster,0
+Quick Finishing Drill,1,300000,Sprint Speed,2,Finishing,2,,
+Quick Finishing Drill,2,800000,Sprint Speed,3,Finishing,3,,
+Quick Finishing Drill,3,1400000,Sprint Speed,3,Finishing,3,Power Shot,0

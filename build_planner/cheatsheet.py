@@ -128,7 +128,8 @@ def _ps_badge(img, d, cx, y, ps, ring, plus=False, caption=None, dim=False):
         d.text((cx, cy + r + 38), caption, font=fc, fill=C_DOWN if dim else DIM, anchor="mt")
 
 
-def render(rules: B.Rules, profile: B.Profile, build: B.Build, title: str | None = None) -> Image.Image:
+def render(rules: B.Rules, profile: B.Profile, build: B.Build, title: str | None = None,
+           club: str | None = None) -> Image.Image:
     arch = rules.archetypes[build.archetype]
     res = B.evaluate(rules, profile, build)
 
@@ -248,7 +249,7 @@ def render(rules: B.Rules, profile: B.Profile, build: B.Build, title: str | None
             left.append((sg, build.level >= lv, "Signature" if build.level >= lv else f"+ at level {lv}", False))
     for p in profile.facilities.playstyles:
         if p not in arch.signatures:
-            mid.append((p, False, "Facility", False))
+            mid.append((p, p in profile.facilities.plus, "Facility", False))
     chosen = [p for p in build.playstyles if p not in arch.signatures]
     for p in chosen:
         ok = res.playstyles.get(p, {}).get("met", False)
@@ -290,7 +291,8 @@ def render(rules: B.Rules, profile: B.Profile, build: B.Build, title: str | None
     y += 46
     d.text((M, y), "Buy each attribute up to the BUY TO number (in-game Attribute Totals OFF).",
            font=font(21), fill=DIM)
-    d.text((M, y + 30), "TOTAL adds archetype masteries, height/weight and club facilities.",
+    d.text((M, y + 30), "TOTAL adds archetype masteries, height/weight and club facilities"
+           + (f" ({club})." if club else "."),
            font=font(21), fill=DIM)
     return img
 

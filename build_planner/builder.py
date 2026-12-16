@@ -164,14 +164,67 @@ def load_rules() -> Rules:
     return Rules(archetypes, playstyles, level_ap, order)
 
 
-def load_default_facilities() -> "Facilities":
-    attrs, styles = {}, []
+FACILITY_BUDGET_MIN, FACILITY_BUDGET_MAX = 1_000_000, 2_500_000
+
+
+@dataclass
+class FacilityLevel:
+    facility: str
+    level: int
+    cost: int                   # total cost of the facility at this level (not on top of the level below)
+    boosts: dict[str, int]
+    playstyle: str | None
+    plus: bool                  # the PlayStyle is PlayStyle+ (gold)
+
+
+def load_facility_catalog() -> dict[str, list[FacilityLevel]]:
+    """facility -> its levels, [L1, L2, L3]."""
+    cat: dict[str, list[FacilityLevel]] = {}
+    for r in _read("facilities.csv"):
+        cat.setdefault(r["facility"], []).append(FacilityLevel(
+            r["facility"], int(r["level"]), int(r["cost"]),
+            {r["stat1"]: int(r["boost1"]), r["stat2"]: int(r["boost2"])} if r["stat1"] != r["stat2"]
+            else {r["stat1"]: int(r["boost1"]) + int(r["boost2"])},
+            r["playstyle"] or None, r["plus"] == "1"))
+    for levels in cat.values():
+        levels.sort(key=lambda f: f.level)
+    return cat
+
+
+def club_cost(catalog: dict[str, list[FacilityLevel]], levels: dict[str, int]) -> int:
+    return sum(catalog[f][lv - 1].cost for f, lv in levels.items() if lv and f in catalog)
+
+
+def club_facilities(catalog: dict[str, list[FacilityLevel]], levels: dict[str, int]) -> "Facilities":
+    """What a club's facility levels add up to. Boosts to the same attribute stack."""
+    attrs: dict[str, int] = {}
+    styles, plus = [], []
+    for f, lv in levels.items():
+        if not lv or f not in catalog:
+            continue
+        fl = catalog[f][lv - 1]
+        for a, v in fl.boosts.items():
+            attrs[a] = attrs.get(a, 0) + v
+        if fl.playstyle and fl.playstyle not in styles:
+            styles.append(fl.playstyle)
+        if fl.playstyle and fl.plus and fl.playstyle not in plus:
+            plus.append(fl.playstyle)
+    return Facilities(attrs, styles, plus)
+
+
+def load_default_club() -> tuple[int, dict[str, int]]:
+    """Palace's budget and facility levels (the built-in default)."""
+    budget, levels = FACILITY_BUDGET_MAX, {}
     for r in _read("facilities_default.csv"):
-        if r["kind"] == "attribute":
-            attrs[r["name"]] = int(r["value"])
-        else:
-            styles.append(r["name"])
-    return Facilities(attrs, styles)
+        if r["kind"] == "budget":
+            budget = int(r["value"])
+        elif r["kind"] == "level":
+            levels[r["name"]] = int(r["value"])
+    return budget, levels
+
+
+def load_default_facilities() -> "Facilities":
+    return club_facilities(load_facility_catalog(), load_default_club()[1])
 
 
 # --- Inputs -------------------------------------------------------------------
@@ -180,6 +233,7 @@ def load_default_facilities() -> "Facilities":
 class Facilities:
     attributes: dict[str, int] = field(default_factory=dict)
     playstyles: list[str] = field(default_factory=list)
+    plus: list[str] = field(default_factory=list)  # facility PlayStyles that come as PlayStyle+
 
 
 @dataclass

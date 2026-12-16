@@ -27,7 +27,8 @@ def normalize_email(email: str) -> str:
 
 
 def empty_profile() -> dict:
-    return {"archetype_levels": {}, "facilities_off": [], "builds": {}}
+    # clubs: name -> {"budget": n, "levels": {facility: level}}; club: the one picked ("Palace" = the shared preset)
+    return {"archetype_levels": {}, "facilities_off": [], "builds": {}, "clubs": {}, "club": "Palace"}
 
 
 def _read_all(storage) -> pd.DataFrame:
@@ -70,23 +71,24 @@ def build_to_dict(build: B.Build) -> dict:
 
 # --- Club facilities ---------------------------------------------------------------
 
-def load_club_facilities(storage) -> B.Facilities:
-    """The club's facilities as set on the admin screen, or the built-in default."""
+def load_club(storage) -> tuple[int, dict[str, int]]:
+    """Palace's facility budget and levels as set by the admin, or the built-in default.
+    (An old-format table of raw boosts falls back to the default.)"""
     df = storage.read_csv(TABLE_FACILITIES, dtype=str)
-    if df.empty:
-        return B.load_default_facilities()
-    attrs, styles = {}, []
-    for _, r in df.iterrows():
-        if r["kind"] == "attribute":
-            attrs[r["name"]] = int(float(r["value"]))
-        elif r["kind"] == "playstyle":
-            styles.append(r["name"])
-    return B.Facilities(attrs, styles)
+    if df.empty or "level" not in set(df["kind"]):
+        return B.load_default_club()
+    budget, levels = B.FACILITY_BUDGET_MAX, {}
+    for _, r in df.fillna("").iterrows():
+        if r["kind"] == "budget":
+            budget = int(float(r["value"]))
+        elif r["kind"] == "level" and int(float(r["value"] or 0)):
+            levels[r["name"]] = int(float(r["value"]))
+    return budget, levels
 
 
-def save_club_facilities(storage, fac: B.Facilities) -> None:
-    rows = [{"kind": "attribute", "name": n, "value": v} for n, v in fac.attributes.items()]
-    rows += [{"kind": "playstyle", "name": p, "value": ""} for p in fac.playstyles]
+def save_club(storage, budget: int, levels: dict[str, int]) -> None:
+    rows = [{"kind": "budget", "name": "", "value": int(budget)}]
+    rows += [{"kind": "level", "name": f, "value": int(lv)} for f, lv in sorted(levels.items()) if lv]
     storage.write_csv(TABLE_FACILITIES, pd.DataFrame(rows, columns=["kind", "name", "value"]))
 
 

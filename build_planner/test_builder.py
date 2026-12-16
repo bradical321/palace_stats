@@ -314,5 +314,42 @@ class SmartUnlock(unittest.TestCase):
             self.assertTrue(res.playstyles[p]["met"], p)
 
 
+class Facilities(unittest.TestCase):
+    def test_palace_levels_match_old_boosts(self):
+        f = B.load_default_facilities()
+        self.assertEqual(f.attributes, {"Long Pass": 5, "Short Pass": 5, "Acceleration": 3, "Sprint Speed": 1,
+                                        "Reactions": 2, "Balance": 2, "Vision": 3})
+        self.assertEqual(f.playstyles, ["Pinged Pass"])
+        cat = B.load_facility_catalog()
+        self.assertEqual(B.club_cost(cat, B.load_default_club()[1]), 1_900_000)
+
+    def test_catalog_names_are_known(self):
+        rules = B.load_rules()
+        cat = B.load_facility_catalog()
+        self.assertEqual(len(cat), 32)
+        for levels in cat.values():
+            self.assertEqual([fl.level for fl in levels], [1, 2, 3])
+            for fl in levels:
+                self.assertTrue(set(fl.boosts) <= set(rules.attribute_order), fl)
+                self.assertTrue(fl.playstyle is None or fl.playstyle in rules.playstyles, fl)
+
+    def test_gold_playstyle_and_stacking(self):
+        cat = B.load_facility_catalog()
+        f = B.club_facilities(cat, {"Sports Scientist": 3, "Speed Parachute": 2})
+        self.assertEqual(f.attributes["Acceleration"], 7)
+        self.assertEqual(f.plus, ["Long Throw"])
+
+    def test_suggest_stays_in_budget_and_beats_palace(self):
+        import facility_value as FV
+        rules, roles, cat = B.load_rules(), B.load_roles(), B.load_facility_catalog()
+        rbs = FV.role_builds(rules, roles)
+        for budget in (1_000_000, 1_900_000, 2_500_000):
+            s = FV.suggest(rules, roles, rbs, cat, budget)
+            self.assertLessEqual(B.club_cost(cat, s), budget)
+        palace = B.load_default_club()[1]
+        self.assertGreater(FV.club_value(rules, roles, rbs, cat, FV.suggest(rules, roles, rbs, cat, 1_900_000)),
+                           FV.club_value(rules, roles, rbs, cat, palace))
+
+
 if __name__ == "__main__":
     unittest.main()

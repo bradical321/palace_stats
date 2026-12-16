@@ -52,11 +52,10 @@ class Profiles(unittest.TestCase):
         P.unshare_build(self.st, sid)
         self.assertEqual([s["description"] for s in P.load_shared(self.st)], ["Their build"])
 
-    def test_club_facilities_default_then_saved(self):
-        self.assertEqual(P.load_club_facilities(self.st).attributes, B.load_default_facilities().attributes)
-        P.save_club_facilities(self.st, B.Facilities({"Vision": 4}, ["Tiki Taka"]))
-        f = P.load_club_facilities(self.st)
-        self.assertEqual((f.attributes, f.playstyles), ({"Vision": 4}, ["Tiki Taka"]))
+    def test_club_default_then_saved(self):
+        self.assertEqual(P.load_club(self.st), B.load_default_club())
+        P.save_club(self.st, 2_200_000, {"Passing Coach": 3, "Scout": 0, "Weight Room": 2})
+        self.assertEqual(P.load_club(self.st), (2_200_000, {"Passing Coach": 3, "Weight Room": 2}))
 
 
 if __name__ == "__main__":
